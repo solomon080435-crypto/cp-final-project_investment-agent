@@ -1,0 +1,56 @@
+# 個人化投資風險審核 Agent 系統：五大功能模組各自獨立在 src/ 底下，共用套件設定與 data/。
+# 改套件請用 uv add / uv remove，不要手動改 uv.lock。
+[project]
+name = "stock-advisor"
+version = "0.2.0"
+description = "個人化投資風險審核 Agent 系統：多源新聞研究（news_research）＋技術型態與回測（technical_analysis）＋跨市場條件選股（stock_screener）＋整合風險審核與長期記憶（stock_advisor）＋歷史回測測驗模式（quiz_mode）"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    # 各模組共同使用
+    "langchain>=1.5.2,<2",
+    "langchain-nvidia-ai-endpoints>=1.5,<2",
+    "python-dotenv>=1.0,<2",
+    "requests>=2.34.2",
+    # 多源新聞研究（news_research）
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.34,<1",
+    "feedparser>=6.0.14",
+    "googlenewsdecoder>=0.2.2",
+    "langchain-chroma>=1.2,<2",
+    "langchain-text-splitters>=1.2,<2",
+    "rapidfuzz>=3.14.7",
+    "trafilatura>=2.4.0",
+    # 技術型態、回測、知識庫與 MCP K 線圖（technical_analysis）
+    "langchain-mcp-adapters>=0.3.2",
+    "mcp>=1.30.0",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.2",
+    # 跨市場條件選股（stock_screener）
+    "numpy",
+    "truststore>=0.10.5",
+    "langgraph-checkpoint-sqlite>=3.2.0",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28,<1", "pytest>=8,<9"]
+
+[project.scripts]
+stock-advisor = "stock_advisor.chat:main"              # 整合版：9 大工具統一對話（網頁：uv run uvicorn stock_advisor.web:app --reload）
+stock-advisor-tools = "stock_advisor.inspect_cli:main_tools"    # 免 LLM：查看載入的所有工具（Python + MCP）與參數
+stock-advisor-memory = "stock_advisor.inspect_cli:main_memory"  # 免 LLM：查看或清空 data/memory/ 長期記憶（--clear）
+stock-advisor-prompt = "stock_advisor.inspect_cli:main_prompt"  # 免 LLM：檢視整合版動態 System Prompt（含長期記憶）
+news-research = "news_research.cli:main"               # 新聞研究（網頁：uv run uvicorn news_research.api:app --reload）
+technical-analysis = "technical_analysis.chat:main"    # 技術型態／回測／知識庫／新聞／K 線圖
+stock-screener = "stock_screener.chat:main"            # 跨市場條件選股 Agent
+stock-screener-try = "stock_screener.try_screen:main"  # 免金鑰條件選股範例
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/news_research", "src/technical_analysis", "src/stock_screener", "src/stock_advisor", "src/quiz_mode"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

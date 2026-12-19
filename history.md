@@ -1,0 +1,127 @@
+# Change history（專案變更紀錄）
+
+各子模組詳細紀錄：新聞分析早期歷程見 `docs/news/history.md`。
+
+## 2026-12-19 (3) — 長期記憶全面對齊 W15 課堂架構（SqliteStore + ToolRuntime + @dynamic_prompt）與分工表更新
+
+### 為什麼
+- 原先的長期記憶採純本地 JSON 寫入且僅在 `build_agent()` 啟動時靜態注入一次系統提示，未套用課堂 W15 教導的 LangGraph `SqliteStore`、`ToolRuntime` 與 `@dynamic_prompt`，且缺乏刪除偏好備註、刪除單筆決策日誌與清空記憶功能。
+- 同步更新 `CONTRIBUTION.md` 與專案文件，清楚呈現尹康宸（新聞本地 RAG 與 RAG 優先檢索流程＋多源實測選型＋W15 長期記憶系統升級）與劉碩文（最終版上網檢索與公司名／引用核查＋測驗模式）等五位組員的平衡分工。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 新增依賴 | 透過 `uv add langgraph-checkpoint-sqlite` 引入 `langgraph.store.sqlite.SqliteStore` |
+| 長期記憶重構 | 改寫 `src/stock_advisor/memory.py`：使用 `SqliteStore` 儲存於 `data/memory.db`（5 組 namespace：`preferences`、`watchlist`、`holdings`、`price_alerts`、`decisions`），工具以 LangChain 1.x `ToolRuntime` 存取 `runtime.store`（自動對 LLM 隱藏），新增 `with_memories(request)` 動態提示函式，並補齊 `remove_preference`、`remove_decision`、`clear_all` 完整刪除與更新回報舊值 |
+| 動態系統提示串接 | `src/stock_advisor/agent.py` 改為 `create_agent(..., store=active_store, middleware=[dynamic_prompt(with_memories)])`，每次呼叫 LLM 前即時重讀最新記憶；`tools_risk.py` 同步改由 `ToolRuntime` 讀取記憶 |
+| 介面、CLI 與忽略規則 | `chat.py` 啟動時顯示已載入記憶筆數；`web.py` 與 `static/index.html` 新增 `DELETE /api/memory` 與「清空長期記憶」按鈕；`inspect_cli.py` 改以 W15 `SimpleNamespace` 方式呼叫 `with_memories()`，並修復 `tool_call_schema` 隱藏 `ToolRuntime`；`.gitignore` 新增 `data/memory.db*` |
+| 文件與測試 | 更新 `CONTRIBUTION.md`、`README.md`、`src/stock_advisor/README.md`、`data/README.md`；於 `tests/team/test_memory_and_risk.py` 新增 `SqliteStore` 跨重啟持久化、完整刪除與 `create_agent`＋`ToolRuntime`＋`dynamic_prompt` 即時刷新離線測試 |
+
+### 驗證
+- 實測 `uv run stock-advisor-tools`、`stock-advisor-memory`、`stock-advisor-prompt` 運作正常且不外洩 `runtime` 參數。
+- 執行離線測試 `uv run pytest tests/team/test_memory_and_risk.py tests/team/test_team_agent.py -k "not test_thinking_switch"` 全數通過。
+
+---
+
+## 2026-12-19 (2) — 新增免 LLM 輕量檢查指令
+
+### 為什麼
+- 方便開發除錯、展示 MCP 工具掛載與驗證長期記憶是否正確注入 System Prompt，無需消耗 LLM Token 或 API 金鑰即可在終端機直接檢查系統狀態。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 新增檢查模組 | 新增 `src/stock_advisor/inspect_cli.py`，提供 `main_tools`、`main_memory`、`main_prompt` 三個免 LLM 終端機入口 |
+| 註冊 CLI 指令 | 於 `pyproject.toml` 新增 `stock-advisor-tools`（支援 `--brief`）、`stock-advisor-memory`（支援 `--clear`、`--json`）、`stock-advisor-prompt`（支援 `--memory-only`、`--raw`） |
+| 文件與測試 | 更新 `README.md`、`src/stock_advisor/README.md`、`CONTRIBUTION.md` 並於 `tests/team/test_memory_and_risk.py` 補上離線驗證測試 |
+
+### 驗證
+- 執行 `uv sync` 註冊 3 個新 CLI 指令，並離線實測 `stock-advisor-tools`、`stock-advisor-memory`、`stock-advisor-prompt` 與 `pytest tests/team/test_memory_and_risk.py` 全數通過。
+
+---
+
+## 2026-12-19 — 專案結構重整、套件語意化更名、文件全面中文化與資安清理
+
+### 為什麼
+- 專案合併完成並補齊跨對話記憶、個人化風險審核與整合網頁後，原本的過渡期檔案（`MERGE_GUIDE.md`、各資料夾 `AFTER_MERGE.md`、`docs/news/README_previous/`、`docs/AFTER_MERGE_Yen-chen_Lee.md`）已失去存在必要。
+- `src/` 底下部分套件名稱（`investment_agent`、`stockagent`、`team_agent`）過於籠統，需改為直接反映功能定位的名稱，並同步統一 CLI 指令。
+- `.env.example` 意外殘留真實 API 金鑰，上 GitHub 前須徹底清理並補齊完整安裝與協作說明。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 套件與指令更名 | `src/investment_agent/` → `src/news_research/`（`news-research`）；`src/stockagent/` → `src/technical_analysis/`（`technical-analysis`）；`src/team_agent/` → `src/stock_advisor/`（`stock-advisor`）；`src/stock_screener/` 指令統一為 `stock-screener`、`stock-screener-try`；同步更新全專案 `import`、`pyproject.toml`、MCP Server、腳本與測試 |
+| 清理過渡與殘留檔 | 刪除 `MERGE_GUIDE.md`、4 個套件內的 `AFTER_MERGE.md`、`docs/news/README_previous/`、`docs/AFTER_MERGE_Yen-chen_Lee.md` 及各目錄 `.DS_Store` |
+| 模組文件改寫 | 全面以繁體中文改寫 `src/news_research/README.md`、`src/stock_screener/README.md`、`src/technical_analysis/README.md`，並新建 `src/stock_advisor/README.md` 與 `src/quiz_mode/README.md`，聚焦介紹模組整合功能、檔案結構與啟動指令 |
+| 資料與根目錄文件 | 更新 `data/README.md` 涵蓋全部資料與長期記憶機制；重寫根目錄 `README.md`（正式定名「個人化投資風險審核 Agent 系統（StockAgent）」，補上完整架構、本地與 GitHub 協作部署流程）；更新 `CONTRIBUTION.md` 組員實名（尹康宸、王鎌禕、張沐衡、劉碩文、李硯諶）與新路徑 |
+| 資安清理 | 將 `.env.example` 中的真實 NVIDIA／Finnhub API Key 替換為佔位範例字串（不影響本地 `.env` 執行） |
+
+### 驗證
+- 執行 `uv sync` 重新綁定更名後的本地套件與 CLI 入口。
+- 執行全部離線測試（`tests/team`、`tests/screener`、`tests/news` 離線套件），確認全數通過。
+
+---
+
+## 2026-12-13 (3) — 各自的 README 放回自己的套件、貢獻表、給每位組員的說明（Claude）
+
+### 為什麼
+希望每個人原本的說明留在自己的套件裡；要有一份文件記錄誰做了什麼、每個檔案由誰負責（組員地位平等，「負責人」只代表誰寫的、誰最熟）；每位組員要有一份簡短的合併後注意事項。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 原本的 README | `docs/original_readmes/` 的三份移到 `src/investment_agent/README.md`、`src/stockagent/README.md`、`src/stock_screener/README.md`，開頭加一行合併說明，內容不動 |
+| `CONTRIBUTION.md` | 新增：每位組員做了什麼、每個檔案的負責人 |
+| `AFTER_MERGE.md` | 新增：`src/investment_agent/`（尹康宸）、`src/stockagent/`（王鎌禕，含 show_chart 支援測驗模式的待辦）、`src/stock_screener/`（張沐衡）、`src/team_agent/`（劉碩文）、`docs/AFTER_MERGE_Yen-chen_Lee.md`；每份都附整合 Agent 的執行方式 |
+| `MERGE_GUIDE.md` | 「新聞組」「整合負責人」改成實際的名字；檔案樹與 README 路徑更新 |
+| 提醒 | 排程任務裡的 README 路徑更新 |
+
+## 2026-12-13 (2) — 整合 Agent 預設思考、時間統一 UTC+8、測驗模式獨立成套件（Claude）
+
+### 為什麼
+- 實測整合 Agent 關閉思考時，5 題有 2 題回答錯誤 → 使用者決定整合 Agent 預設開啟思考，關閉改成選項。
+- 各套件「今天」的算法不同（有的用電腦時區），要統一成 UTC+8。
+- 測驗模式原本只在新聞套件裡，只限制新聞；使用者希望把它獨立出來，各套件只擴充功能。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 思考模式 | `team_agent/agent.py` 改看 `TEAM_AGENT_THINKING`（預設 on）；`--no-thinking` 關閉。新聞的 `LLM_THINKING` 仍預設 off，兩者互不影響 |
+| 時間 | 新聞 `local_today()`；`data.py` 的 `_tw()`、`tw_date()`（`backtest.py` 也用）；選股腳本 `taiwan_today()`。股價日期維持交易所當地日期 |
+| 擴充點 | 新聞 `freshness.set_window_override()`；技術分析 `data.set_price_cutoff()`（`get_prices`、`start_for`、`tools_backtest` 尊重）；選股 `data.set_price_cutoff()`（美股早一天） |
+| 新套件 | `src/quiz_mode/`：`session.activate()`、`answer_key`（自動對答案）、`cli`（`--quiz`，加測驗規則與預測段落） |
+| 同步 | 新聞套件的 `freshness.py`、`relevance.py` 也複製到原專案 |
+| 文件 | README（思考模式表、測驗模式、時間）、MERGE_GUIDE 5.11、5.12、第 6 節清單與給組員的通知 |
+| 提醒 | 2026-12-20 10:00 提醒是否合併分開的檔案（排程任務 `team-agent-separation-review`） |
+
+### 驗證
+- 離線測試 80 個全過（整合＋測驗模式 12、選股 40、新聞 28）。
+- 實測測驗模式 `20261020~20261030`：引用的新聞與股價都在 10/30 以前，自動對答案功能運作正常。
+
+## 2026-12-13 — 合併三個專案
+
+### 為什麼
+三位組員各自完成了一部分：新聞分析、技術型態、條件選股。目標是合成一個專案，但每個人以後仍然能只改自己的檔案。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 新資料夾 | 整合為單一專案資料夾，各模組維持獨立套件目錄 |
+| 套件 | `src/investment_agent/`、`src/stockagent/`、`src/stock_screener/`、`src/team_agent/` |
+| 整合 Agent | 整合 6 個工具（含 MCP `show_chart`）與統一系統提示詞 |
+| 新聞核心 | 刪除舊複本 `src/stockagent/news/`，`tools_news.py` 改為直接呼叫新版新聞核心 |
+| 共用資料 | `data/prices/` 按日期合併成 251 檔（重疊日期逐筆比對一致）；統一 `stocks.json`、`stocks_all.json`、`knowledge.json`、`meta.json` |
+| 選股 | `tools_screen.py` 新增 `align_to_common_day()`，避免單一股票提前更新時排除其他股票 |
+| 腳本、測試 | 依模組分置於 `scripts/{news,pattern,screener,team}/`、`tests/{news,screener,team}/` |
+| 設定 | 合併單一 `pyproject.toml`、`.env.example`、`.gitignore` |
+| 新測試 | `tests/team/test_team_agent.py`（離線）與 `scripts/team/compare_thinking.py` |
+
+### 驗證
+- `uv sync` 成功；工具全部載入（含 MCP server）；三個套件共用同一個 `data/` 資料夾。
+- 選股測試 40/40、新聞離線測試 28/28、整合測試 8/8 通過。

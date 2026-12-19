@@ -1,0 +1,28 @@
+# 金鑰：不要上傳、不要交出去
+.env
+
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.json.tmp
+.pytest_cache/
+dist/
+*.egg-info/
+
+# 自動產生的資料（可以刪掉，程式會重建）
+data/chroma/
+data/registry/
+data/sources/
+data/plots/
+data/backtest.json
+data/listed.json
+
+# macOS
+.DS_Store
+
+data/memory/
+data/memory.db*
+
+# 本機個人對話紀錄（不上傳、不下載）
+CONVERSATION_LOG.md

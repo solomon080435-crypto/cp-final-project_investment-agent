@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Investment Agent</title>
+    <style>
+      :root { color-scheme: light; font-family: system-ui, sans-serif; }
+      body { margin: 0 auto; max-width: 760px; padding: 2rem 1rem; color: #172033; }
+      h1 { margin-bottom: .35rem; }
+      .hint { color: #536179; margin-top: 0; }
+      form { display: grid; gap: .75rem; margin: 1.5rem 0; }
+      textarea { box-sizing: border-box; min-height: 120px; padding: .8rem; resize: vertical; }
+      button { justify-self: start; padding: .65rem 1rem; cursor: pointer; }
+      #status { min-height: 1.5rem; color: #536179; font-weight: 500; }
+      #answer { line-height: 1.7; }
+      #answer h2 { font-size: 1.1rem; margin: 1.2rem 0 .4rem; padding-bottom: .2rem; border-bottom: 1px solid #e2e8f0; }
+      #answer h2:first-child { margin-top: 0; }
+      #answer h3 { font-size: 1rem; margin: 1rem 0 .3rem; }
+      #answer p { margin: .4rem 0; }
+      #answer ul, #answer ol { margin: .3rem 0; padding-left: 1.4rem; }
+      #answer blockquote { margin: .6rem 0; padding: .4rem .8rem; border-left: 3px solid #f59e0b; background: #fffbeb; color: #713f12; }
+      #answer h2:first-child + p { font-size: 1.05rem; font-weight: 500; background: #f1f5f9; padding: .6rem .8rem; border-radius: 6px; }
+      a.cite { font-size: .75em; vertical-align: super; text-decoration: none; padding: 0 .15em; color: #2563eb; }
+      a.cite:hover { text-decoration: underline; }
+      #strength { display: inline-block; margin: 0 0 .75rem; padding: .25rem .6rem; border-radius: 999px; font-size: .85rem; font-weight: 600; }
+      #strength[data-level="高"] { background: #dcfce7; color: #166534; }
+      #strength[data-level="中"] { background: #fef9c3; color: #854d0e; }
+      #strength[data-level="低"] { background: #fee2e2; color: #991b1b; }
+      #sources li:target { background: #fef9c3; }
+      details.quiz { border: 1px dashed #cbd5e1; border-radius: 6px; padding: .4rem .75rem; }
+      details.quiz summary { cursor: pointer; color: #475569; font-size: .9rem; }
+      .quiz-row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-top: .5rem; font-size: .9rem; }
+      #verification { margin: 1rem 0 0; padding: .6rem .8rem; border-radius: 6px; font-size: .9rem; }
+      #verification.ok { background: #f0fdf4; color: #166534; }
+      #verification.warn { background: #fff7ed; color: #9a3412; }
+      .thinking-toggle { display: flex; gap: .4rem; align-items: center; font-size: .9rem; color: #475569; margin-top: .5rem; font-weight: normal; }
+      #verification p { margin: .4rem 0 0; }
+      #verification ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+      li { overflow-wrap: anywhere; margin: .4rem 0; }
+      .panel { border: 1px solid #d6dce7; border-radius: 8px; padding: 1rem; }
+      details.thinking-panel {
+        margin: 0.75rem 0 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 6px;
+        background: #f8fafc;
+        padding: 0.5rem 0.75rem;
+      }
+      details.thinking-panel summary {
+        cursor: pointer;
+        color: #475569;
+        font-size: 0.9rem;
+        font-weight: 600;
+      }
+      #thinking {
+        margin: 0.5rem 0 0;
+        white-space: pre-wrap;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.85rem;
+        color: #475569;
+        max-height: 220px;
+        overflow-y: auto;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>投資研究 Agent</h1>
+    <p class="hint">輸入投資想法或問題。回答依據檢索到的資料，並即時顯示檢索進度、思考過程與工具呼叫紀錄。</p>
+    <form id="form">
+      <label for="message">你的投資想法</label>
+      <textarea id="message" maxlength="10000" required placeholder="例如：分析某公司的營收趨勢與主要風險"></textarea>
+      <details class="quiz" id="quiz">
+        <summary>測驗模式（回測）：只讓 Agent 看到某段期間的新聞</summary>
+        <div class="quiz-row">
+          <label>開始 <input type="date" id="quiz-start"></label>
+          <label>結束 <input type="date" id="quiz-end"></label>
+          <span class="hint">兩個都填才會啟用；日期以台灣時間計算。</span>
+        </div>
+      </details>
+      <label class="thinking-toggle">
+        <input type="checkbox" id="thinking-mode">
+        思考模式（較慢，有時較謹慎；預設關閉）
+      </label>
+      <button id="submit" type="submit">分析</button>
+    </form>
+    <p id="status" role="status"></p>
+    <section class="panel" aria-live="polite">
+      <h2>分析結果</h2>
+      <details id="thinking-details" class="thinking-panel" open hidden>
+        <summary>模型思考過程</summary>
+        <pre id="thinking"></pre>
+      </details>
+      <span id="strength" hidden></span>
+      <div id="answer"></div>
+      <div id="verification" hidden></div>
+      <h3>來源</h3>
+      <ol id="sources"></ol>
+      <h3>工具呼叫紀錄</h3>
+      <ol id="tool-calls"></ol>
+    </section>
+    <script>
+      const form = document.querySelector("#form");
+      const button = document.querySelector("#submit");
+      const status = document.querySelector("#status");
+      const thinkingDetails = document.querySelector("#thinking-details");
+      const thinking = document.querySelector("#thinking");
+      const answer = document.querySelector("#answer");
+      const sources = document.querySelector("#sources");
+      const toolCalls = document.querySelector("#tool-calls");
+      const strength = document.querySelector("#strength");
+      const verification = document.querySelector("#verification");
+      let sourceUrls = {};   // index -> safe http(s) URL
+      let answerRaw = "";
+
+      // Minimal, safe Markdown renderer: every piece of model text is
+      // HTML-escaped first; only our own tags are added afterwards, and
+      // citation links point only to URLs from the verified source list.
+      function escapeHtml(text) {
+        return text.replace(/[&<>"']/g, (c) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[c]));
+      }
+
+      function renderInline(text) {
+        let html = escapeHtml(text);
+        html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+        // [1] / [1, 3] / [1][2] → superscript links to the numbered sources
+        html = html.replace(/\[(\d+(?:\s*[,，、]\s*\d+)*)\]/g, (match, list) =>
+          list.split(/\s*[,，、]\s*/).map((n) => {
+            const url = sourceUrls[n];
+            return url
+              ? `<a class="cite" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="來源 ${n}">[${n}]</a>`
+              : `<a class="cite" href="#src-${n}">[${n}]</a>`;
+          }).join("")
+        );
+        return html;
+      }
+
+      function renderMarkdown(md) {
+        const out = [];
+        let list = null;  // "ul" | "ol" | null
+        const closeList = () => { if (list) { out.push(`</${list}>`); list = null; } };
+        for (const rawLine of md.split("\n")) {
+          const line = rawLine.trimEnd();
+          let m;
+          if (!line.trim()) { closeList(); continue; }
+          if ((m = line.match(/^\s*(#{1,4})\s+(.*)$/))) {
+            closeList();
+            const level = Math.min(Math.max(m[1].length, 2), 3);
+            out.push(`<h${level}>${renderInline(m[2])}</h${level}>`);
+          } else if ((m = line.match(/^\s*[-*•]\s+(.*)$/))) {
+            if (list !== "ul") { closeList(); out.push("<ul>"); list = "ul"; }
+            out.push(`<li>${renderInline(m[1])}</li>`);
+          } else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
+            if (list !== "ol") { closeList(); out.push("<ol>"); list = "ol"; }
+            out.push(`<li>${renderInline(m[1])}</li>`);
+          } else if ((m = line.match(/^\s*>\s?(.*)$/))) {
+            closeList();
+            out.push(`<blockquote>${renderInline(m[1])}</blockquote>`);
+          } else {
+            closeList();
+            out.push(`<p>${renderInline(line)}</p>`);
+          }
+        }
+        closeList();
+        return out.join("");
+      }
+
+      function appendSourceItem(source) {
+        const item = document.createElement("li");
+        if (source.index) {
+          item.id = `src-${source.index}`;
+          item.value = source.index;
+        }
+        const label = `${source.title} — ${source.published_at || "日期未提供"}`;
+        try {
+          const url = new URL(source.source, window.location.href);
+          if (url.protocol === "http:" || url.protocol === "https:") {
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.textContent = label;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            item.append(link);
+            if (source.index) sourceUrls[String(source.index)] = url.href;
+          } else {
+            item.textContent = `${label} (${source.source})`;
+          }
+        } catch {
+          item.textContent = `${label} (${source.source})`;
+        }
+        sources.append(item);
+      }
+
+      function appendToolCall(call) {
+        const item = document.createElement("li");
+        item.textContent = `${call.name} (${call.status}) — ${call.detail}`;
+        toolCalls.append(item);
+      }
+
+      function requestBody() {
+        const body = { message: document.querySelector("#message").value };
+        const start = document.querySelector("#quiz-start").value;
+        const end = document.querySelector("#quiz-end").value;
+        if (start && end) {
+          body.quiz_start = start;
+          body.quiz_end = end;
+        }
+        if (document.querySelector("#thinking-mode").checked) {
+          body.thinking = true;
+        }
+        return body;
+      }
+
+      function showVerification(result) {
+        verification.replaceChildren();
+        const head = document.createElement("strong");
+        head.textContent = result.summary;
+        verification.append(head);
+        if (result.issues && result.issues.length) {
+          const list = document.createElement("ul");
+          for (const issue of result.issues) {
+            const li = document.createElement("li");
+            li.textContent = issue;
+            list.append(li);
+          }
+          verification.append(list);
+        }
+        if (result.hint) {
+          const hint = document.createElement("p");
+          hint.textContent = result.hint;
+          verification.append(hint);
+        }
+        verification.className = result.issues && result.issues.length ? "warn" : "ok";
+        verification.hidden = false;
+      }
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        answer.textContent = "";
+        answerRaw = "";
+        sourceUrls = {};
+        strength.hidden = true;
+        verification.hidden = true;
+        verification.replaceChildren();
+        thinking.textContent = "";
+        thinkingDetails.hidden = true;
+        thinkingDetails.open = true;
+        sources.replaceChildren();
+        toolCalls.replaceChildren();
+        status.textContent = "正在啟動檢索與分析…";
+        button.disabled = true;
+
+        try {
+          const response = await fetch("/api/chat/stream", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody())
+          });
+
+          if (!response.ok || !response.body) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder("utf-8");
+          let buffer = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const rawEvents = buffer.split("\n\n");
+            buffer = rawEvents.pop();
+
+            for (const rawEvent of rawEvents) {
+              if (!rawEvent.trim()) continue;
+              let eventType = "message";
+              let dataStr = "";
+              for (const line of rawEvent.split("\n")) {
+                if (line.startsWith("event:")) {
+                  eventType = line.slice(6).trim();
+                } else if (line.startsWith("data:")) {
+                  dataStr += line.slice(5).trim();
+                }
+              }
+              if (!dataStr) continue;
+              const payload = JSON.parse(dataStr);
+
+              if (eventType === "status") {
+                status.textContent = payload.message;
+              } else if (eventType === "tool_call") {
+                appendToolCall(payload);
+              } else if (eventType === "sources") {
+                for (const src of payload.items || []) {
+                  appendSourceItem(src);
+                }
+                if (payload.strength) {
+                  strength.textContent = payload.strength.summary;
+                  strength.dataset.level = payload.strength.level;
+                  strength.hidden = false;
+                }
+              } else if (eventType === "thinking") {
+                thinkingDetails.hidden = false;
+                thinking.textContent += payload.delta;
+                thinking.scrollTop = thinking.scrollHeight;
+              } else if (eventType === "answer") {
+                answerRaw += payload.delta;
+                answer.innerHTML = renderMarkdown(answerRaw);
+              } else if (eventType === "verification") {
+                showVerification(payload);
+              } else if (eventType === "done") {
+                status.textContent = (payload.used_web
+                  ? "本次使用了網路搜尋資料，並已存入 RAG。"
+                  : "本次資料來自 RAG。") + (payload.window ? `（${payload.window}）` : "");
+              } else if (eventType === "error") {
+                throw new Error(payload.message || "分析過程發生錯誤");
+              }
+            }
+          }
+        } catch (error) {
+          status.textContent = `無法完成分析：${error.message}`;
+        } finally {
+          button.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
