@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StockAgent：個人化投資風險審核 Agent 系統 — A1 期末專題海報（方案 2）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy-950: #0b132b;
+      --navy-900: #0f172a;
+      --navy-800: #1e3a5f;
+      --blue-700: #1d4ed8;
+      --blue-600: #2563eb;
+      --blue-100: #dbeafe;
+      --blue-50:  #eff6ff;
+      --emerald-700: #047857;
+      --emerald-600: #059669;
+      --emerald-100: #d1fae5;
+      --emerald-50:  #ecfdf5;
+      --amber-700: #b45309;
+      --amber-100: #fef3c7;
+      --amber-50:  #fffbeb;
+      --rose-700:  #be123c;
+      --rose-50:   #fff1f2;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748b;
+      --slate-300: #cbd5e1;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50:  #f8fafc;
+      --white:     #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    @page {
+      size: 594mm 841mm;
+      margin: 0;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: "Noto Sans TC", "Inter", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      color: var(--slate-900);
+      background: #1e293b;
+    }
+
+    /* 螢幕預覽懸浮工具列（列印時隱藏） */
+    .toolbar {
+      position: fixed;
+      top: 14px;
+      right: 18px;
+      z-index: 9999;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      padding: 8px 14px;
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 13px;
+    }
+    .toolbar .hint {
+      color: #94a3b8;
+      margin-right: 6px;
+      font-weight: 500;
+    }
+    .toolbar button {
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #334155;
+      color: #f8fafc;
+      transition: background 0.15s;
+    }
+    .toolbar button:hover { background: #475569; }
+    .toolbar button.primary { background: #2563eb; color: #fff; }
+    .toolbar button.primary:hover { background: #1d4ed8; }
+    .toolbar button.active { background: #059669; color: #fff; }
+
+    .stage {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 64px 24px 36px;
+      overflow: auto;
+    }
+
+    .scale-wrap {
+      transform-origin: top center;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+    }
+
+    /* A1 直式實體畫布：594mm × 841mm */
+    .poster {
+      width: 594mm;
+      height: 841mm;
+      background: #f4f7fb;
+      padding: 10mm 13mm 9mm 13mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4.5mm;
+      overflow: hidden;
+      position: relative;
+    }
+
+    strong { color: var(--slate-900); }
+    code {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.88em;
+      background: var(--slate-100);
+      color: var(--blue-700);
+      padding: 0.25mm 1.3mm;
+      border-radius: 1.4mm;
+      font-weight: 600;
+    }
+
+    /* ===== HEADER BANNER ===== */
+    .header {
+      background: linear-gradient(125deg, #0b132b 0%, #172e54 55%, #1d4ed8 100%);
+      color: #ffffff;
+      border-radius: 6.5mm;
+      padding: 6.5mm 12mm;
+      position: relative;
+      overflow: hidden;
+      flex: 0 0 auto;
+      border-left: 4.5mm solid #38bdf8;
+      text-align: center;
+    }
+    .header::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px);
+      background-size: 7mm 7mm;
+      pointer-events: none;
+    }
+    .header-inner {
+      position: relative;
+      z-index: 1;
+      padding: 0 38mm;
+    }
+    .course-tag {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(56, 189, 248, 0.16);
+      border: 0.45mm solid rgba(125, 211, 252, 0.45);
+      color: #bae6fd;
+      padding: 1.2mm 4.8mm;
+      border-radius: 999px;
+      font-size: 18pt;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 3mm;
+    }
+    .poster-title {
+      margin: 0 0 2.4mm;
+      font-size: 58pt;
+      font-weight: 900;
+      line-height: 1.08;
+      letter-spacing: -0.4px;
+      color: #ffffff;
+    }
+    .poster-title span {
+      color: #7dd3fc;
+    }
+    .poster-subtitle {
+      margin: 0 0 3mm;
+      font-size: 22pt;
+      font-weight: 500;
+      color: #e2e8f0;
+      line-height: 1.3;
+    }
+    .team-line {
+      font-size: 18pt;
+      color: #cbd5e1;
+      font-weight: 500;
+    }
+    .team-line strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .header-qr {
+      position: absolute;
+      right: 10mm;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 2;
+      background: #ffffff;
+      border-radius: 3.5mm;
+      padding: 2mm 2mm 1.5mm 2mm;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .header-qr svg {
+      width: 28mm;
+      height: 28mm;
+      display: block;
+    }
+    .qr-label {
+      font-family: "Inter", sans-serif;
+      font-size: 14pt;
+      font-weight: 800;
+      color: var(--navy-800);
+      margin-top: 1mm;
+      line-height: 1.1;
+    }
+
+    /* ===== CARD STYLING ===== */
+    .card {
+      background: var(--white);
+      border: 0.5mm solid var(--slate-200);
+      border-radius: 5.5mm;
+      padding: 4.6mm 6mm;
+      box-shadow: 0 2mm 6mm rgba(15, 23, 42, 0.05);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3mm;
+      margin-bottom: 2.8mm;
+      padding-bottom: 1.8mm;
+      border-bottom: 0.7mm solid var(--slate-200);
+      text-align: center;
+    }
+    .sec-num {
+      background: var(--navy-800);
+      color: #ffffff;
+      font-family: "Inter", sans-serif;
+      font-weight: 800;
+      font-size: 19pt;
+      padding: 1mm 3.4mm;
+      border-radius: 2.6mm;
+      letter-spacing: 0.4px;
+      flex: 0 0 auto;
+    }
+    .sec-num.blue { background: var(--blue-700); }
+    .sec-num.green { background: var(--emerald-700); }
+    .sec-title {
+      margin: 0;
+      font-size: 27pt;
+      font-weight: 900;
+      color: var(--navy-900);
+      letter-spacing: -0.2px;
+      line-height: 1.15;
+    }
+
+    .sub-heading {
+      font-size: 19pt;
+      font-weight: 800;
+      color: var(--navy-800);
+      margin: 2.2mm 0 2mm;
+      display: flex;
+      align-items: center;
+      gap: 2.2mm;
+    }
+    .sub-heading::before {
+      content: "";
+      display: inline-block;
+      width: 2mm;
+      height: 5mm;
+      background: var(--blue-600);
+      border-radius: 1mm;
+    }
+
+    /* ===== ROW GRIDS ===== */
+    .row-top {
+      display: grid;
+      grid-template-columns: 43% 57%;
+      gap: 6.5mm;
+      align-items: stretch;
+    }
+    .row-bottom {
+      display: grid;
+      grid-template-columns: 42% 58%;
+      gap: 6.5mm;
+      align-items: stretch;
+    }
+
+    /* ===== BLOCK 01: 問題與動機 ===== */
+    .trap-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3.2mm;
+      margin-bottom: 3.5mm;
+      flex: 1 1 auto;
+    }
+    .trap-item {
+      background: var(--slate-50);
+      border: 0.45mm solid var(--slate-200);
+      border-top: 1.3mm solid var(--rose-700);
+      border-radius: 3.2mm;
+      padding: 3mm 3.6mm;
+      display: flex;
+      flex-direction: column;
+      gap: 1.2mm;
+    }
+    .trap-head {
+      display: flex;
+      align-items: center;
+      gap: 2.2mm;
+    }
+    .trap-icon {
+      width: 6.5mm;
+      height: 6.5mm;
+      color: var(--rose-700);
+      flex: 0 0 auto;
+    }
+    .trap-item h4 {
+      margin: 0;
+      font-size: 16.8pt;
+      font-weight: 800;
+      color: var(--rose-700);
+      line-height: 1.22;
+    }
+    .trap-item p {
+      margin: 0;
+      font-size: 15.8pt;
+      line-height: 1.36;
+      color: var(--slate-700);
+    }
+    .solution-bar {
+      background: linear-gradient(90deg, #ecfdf5 0%, #eff6ff 100%);
+      border: 0.5mm solid #a7f3d0;
+      border-radius: 3.2mm;
+      padding: 2.8mm 4.2mm;
+      font-size: 18pt;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--navy-900);
+    }
+    .solution-bar strong { color: var(--emerald-700); }
+
+    /* ===== BLOCK 02: 系統架構 SVG ===== */
+    .svg-box {
+      background: #f8fafc;
+      border: 0.45mm solid var(--slate-200);
+      border-radius: 3.8mm;
+      padding: 2.2mm;
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+    }
+    .svg-box svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* ===== TABLES ===== */
+    table.poster-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 16pt;
+    }
+    table.poster-table th {
+      background: var(--navy-800);
+      color: #ffffff;
+      font-weight: 700;
+      text-align: left;
+      padding: 1.9mm 2.8mm;
+      border: 0.35mm solid var(--navy-800);
+      font-size: 16pt;
+    }
+    table.poster-table td {
+      padding: 1.5mm 2.8mm;
+      border: 0.35mm solid var(--slate-200);
+      vertical-align: middle;
+      line-height: 1.3;
+      color: var(--slate-700);
+    }
+    table.poster-table tr:nth-child(even) td {
+      background: var(--slate-50);
+    }
+    .col-market {
+      white-space: nowrap;
+      color: var(--slate-600) !important;
+    }
+    .hi-cell {
+      font-weight: 800;
+      color: var(--blue-700) !important;
+      background: #eff6ff !important;
+      white-space: nowrap;
+    }
+
+    /* ===== BLOCK 04: 實際工作流程演示（2×2 卡片） ===== */
+    .demo-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4mm 5.5mm;
+    }
+    .case-block {
+      background: var(--slate-50);
+      border: 0.45mm solid var(--slate-200);
+      border-radius: 3.8mm;
+      padding: 3mm 3.6mm;
+      display: flex;
+      flex-direction: column;
+      gap: 2.2mm;
+    }
+    .case-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2.5mm;
+    }
+    .case-title {
+      font-size: 16.5pt;
+      font-weight: 800;
+      color: var(--navy-900);
+      margin: 0;
+      line-height: 1.2;
+    }
+    .case-pill {
+      background: var(--blue-100);
+      color: var(--blue-700);
+      font-size: 13.5pt;
+      font-weight: 700;
+      padding: 0.7mm 2.8mm;
+      border-radius: 999px;
+      white-space: nowrap;
+      font-family: "JetBrains Mono", "Noto Sans TC", sans-serif;
+    }
+    .case-pill.green { background: var(--emerald-100); color: var(--emerald-700); }
+    .case-pill.amber { background: var(--amber-100); color: var(--amber-700); }
+    .case-layout {
+      display: grid;
+      grid-template-columns: 150mm 1fr;
+      gap: 3.5mm;
+      align-items: center;
+    }
+    .shot-frame {
+      background: #ffffff;
+      border: 0.45mm solid var(--slate-300);
+      border-radius: 2.8mm;
+      padding: 1.2mm;
+      box-shadow: 0 1.2mm 3.5mm rgba(15,23,42,0.08);
+      height: 70mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .shot-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      border-radius: 1.6mm;
+    }
+    .callouts {
+      display: flex;
+      flex-direction: column;
+      gap: 2.2mm;
+    }
+    .callout-item {
+      background: #ffffff;
+      border: 0.4mm solid var(--slate-200);
+      border-left: 1.5mm solid var(--blue-600);
+      border-radius: 2.2mm;
+      padding: 2mm 2.8mm;
+      font-size: 15.5pt;
+      line-height: 1.34;
+      color: var(--slate-700);
+    }
+    .callout-item.green { border-left-color: var(--emerald-600); }
+    .callout-item.rose  { border-left-color: var(--rose-700); }
+    .callout-item.amber { border-left-color: var(--amber-700); }
+    .hi-red { color: var(--rose-700); font-weight: 800; }
+    .hi-green { color: var(--emerald-700); font-weight: 800; }
+
+    /* ===== BLOCK 05: 防幻覺與實證 ===== */
+    .guard-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2.6mm;
+      margin-bottom: 2.4mm;
+    }
+    .guard-card {
+      background: var(--slate-50);
+      border: 0.45mm solid var(--slate-200);
+      border-left: 1.6mm solid var(--emerald-600);
+      border-radius: 2.6mm;
+      padding: 2.2mm 3mm;
+    }
+    .guard-card.blue  { border-left-color: var(--blue-600); }
+    .guard-card.amber { border-left-color: var(--amber-700); }
+    .guard-card.navy  { border-left-color: var(--navy-800); }
+    .guard-card h4 {
+      margin: 0 0 0.8mm;
+      font-size: 16pt;
+      font-weight: 800;
+      color: var(--navy-900);
+    }
+    .guard-card p {
+      margin: 0;
+      font-size: 15pt;
+      line-height: 1.32;
+      color: var(--slate-700);
+    }
+    table.poster-table.compact {
+      font-size: 15.5pt;
+      margin-bottom: 2.2mm;
+    }
+    table.poster-table.compact th {
+      padding: 1.5mm 2.2mm;
+      font-size: 15.5pt;
+    }
+    table.poster-table.compact td {
+      padding: 1.35mm 2.2mm;
+      line-height: 1.28;
+    }
+    .cli-box {
+      background: var(--blue-50);
+      border: 0.4mm solid #bfdbfe;
+      border-radius: 2.6mm;
+      padding: 2mm 3mm;
+      font-size: 15.2pt;
+      line-height: 1.34;
+      color: var(--navy-900);
+      margin-top: auto;
+    }
+
+    /* ===== BLOCK 06: 團隊分工表 ===== */
+    table.poster-table.team-table {
+      font-size: 16pt;
+      flex: 1 1 auto;
+    }
+    table.poster-table.team-table th {
+      padding: 1.7mm 2.4mm;
+    }
+    table.poster-table.team-table td {
+      padding: 1.45mm 2.4mm;
+      vertical-align: top;
+      line-height: 1.28;
+    }
+    .member-name {
+      font-weight: 800;
+      color: var(--navy-900) !important;
+      white-space: nowrap;
+    }
+    .member-role {
+      font-weight: 700;
+      color: var(--navy-800) !important;
+      white-space: nowrap;
+    }
+    .contrib-list {
+      margin: 0;
+      padding-left: 1.15em;
+      list-style-type: disc;
+    }
+    .contrib-list li {
+      margin-bottom: 0.5mm;
+    }
+    .contrib-list li:last-child {
+      margin-bottom: 0;
+    }
+
+    /* ===== FOOTER DISCLAIMER ===== */
+    .disclaimer {
+      background: var(--white);
+      border: 0.45mm solid var(--slate-300);
+      border-left: 2mm solid var(--navy-800);
+      border-radius: 3mm;
+      padding: 2.2mm 4.5mm;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8mm;
+      font-size: 15pt;
+      line-height: 1.28;
+      color: var(--slate-600);
+    }
+    .disclaimer strong { color: var(--rose-700); }
+    .disclaimer .ver {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 700;
+      color: var(--navy-800);
+      white-space: nowrap;
+    }
+
+    /* ===== PRINT MODE ===== */
+    @media print {
+      html, body {
+        background: #ffffff !important;
+        width: 594mm;
+        height: 841mm;
+        overflow: hidden;
+      }
+      .toolbar { display: none !important; }
+      .stage {
+        padding: 0 !important;
+        display: block !important;
+        min-height: 0 !important;
+      }
+      .scale-wrap {
+        transform: none !important;
+        width: 594mm !important;
+        height: 841mm !important;
+        box-shadow: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <span class="hint">方案 2｜A1 直式（594 × 841 mm）</span>
+    <button id="btn-fit" class="active" onclick="setMode('fit')">完整預覽</button>
+    <button id="btn-width" onclick="setMode('width')">符合寬度</button>
+    <button id="btn-full" onclick="setMode('full')">100% 原始</button>
+    <button class="primary" onclick="window.print()">列印 / 另存 A1 PDF</button>
+  </div>
+
+  <div class="stage">
+    <div class="scale-wrap" id="scale-wrap">
+      <main class="poster" id="poster">
+
+        <!-- ==================== HEADER ==================== -->
+        <header class="header">
+          <div class="header-inner">
+            <div class="course-tag">國立臺灣大學 電機工程學系 · 115-1 計算機程式設計 期末專題</div>
+            <h1 class="poster-title">StockAgent：<span>個人化投資風險審核 Agent 系統</span></h1>
+            <p class="poster-subtitle">整合技術型態回測、多源新聞查核、跨市場條件選股與跨對話長期記憶之智慧投研輔助架構</p>
+            <div class="team-line">
+              <strong>組員：</strong>尹康宸 · 王鎌禕 · 張沐衡 · 劉碩文 · 李硯諶
+            </div>
+          </div>
+
+          <div class="header-qr" aria-label="GitHub Repository QR Code">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" shape-rendering="crispEdges"><rect width="41" height="41" fill="#FFFFFF"/><path d="M4,4h7v1h-7zM12,4h1v1h-1zM14,4h1v1h-1zM16,4h2v1h-2zM20,4h2v1h-2zM23,4h3v1h-3zM27,4h1v1h-1zM30,4h7v1h-7zM4,5h1v1h-1zM10,5h1v1h-1zM12,5h1v1h-1zM15,5h3v1h-3zM20,5h3v1h-3zM26,5h3v1h-3zM30,5h1v1h-1zM36,5h1v1h-1zM4,6h1v1h-1zM6,6h3v1h-3zM10,6h1v1h-1zM13,6h1v1h-1zM16,6h2v1h-2zM19,6h1v1h-1zM22,6h2v1h-2zM26,6h1v1h-1zM28,6h1v1h-1zM30,6h1v1h-1zM32,6h3v1h-3zM36,6h1v1h-1zM4,7h1v1h-1zM6,7h3v1h-3zM10,7h1v1h-1zM12,7h1v1h-1zM14,7h2v1h-2zM17,7h2v1h-2zM21,7h1v1h-1zM23,7h1v1h-1zM25,7h2v1h-2zM30,7h1v1h-1zM32,7h3v1h-3zM36,7h1v1h-1zM4,8h1v1h-1zM6,8h3v1h-3zM10,8h1v1h-1zM13,8h1v1h-1zM19,8h2v1h-2zM23,8h1v1h-1zM26,8h1v1h-1zM28,8h1v1h-1zM30,8h1v1h-1zM32,8h3v1h-3zM36,8h1v1h-1zM4,9h1v1h-1zM10,9h1v1h-1zM15,9h1v1h-1zM23,9h1v1h-1zM25,9h2v1h-2zM28,9h1v1h-1zM30,9h1v1h-1zM36,9h1v1h-1zM4,10h7v1h-7zM12,10h1v1h-1zM14,10h1v1h-1zM16,10h1v1h-1zM18,10h1v1h-1zM20,10h1v1h-1zM22,10h1v1h-1zM24,10h1v1h-1zM26,10h1v1h-1zM28,10h1v1h-1zM30,10h7v1h-7zM12,11h5v1h-5zM20,11h3v1h-3zM4,12h1v1h-1zM6,12h2v1h-2zM9,12h3v1h-3zM15,12h1v1h-1zM18,12h1v1h-1zM20,12h7v1h-7zM28,12h1v1h-1zM30,12h1v1h-1zM33,12h1v1h-1zM35,12h2v1h-2zM5,13h1v1h-1zM9,13h1v1h-1zM11,13h2v1h-2zM14,13h3v1h-3zM18,13h1v1h-1zM23,13h2v1h-2zM27,13h1v1h-1zM30,13h2v1h-2zM33,13h2v1h-2zM36,13h1v1h-1zM6,14h1v1h-1zM8,14h3v1h-3zM13,14h1v1h-1zM15,14h2v1h-2zM20,14h3v1h-3zM25,14h3v1h-3zM30,14h4v1h-4zM35,14h2v1h-2zM5,15h1v1h-1zM9,15h1v1h-1zM13,15h1v1h-1zM16,15h2v1h-2zM19,15h2v1h-2zM22,15h2v1h-2zM29,15h1v1h-1zM31,15h1v1h-1zM33,15h1v1h-1zM35,15h2v1h-2zM5,16h1v1h-1zM8,16h1v1h-1zM10,16h5v1h-5zM19,16h1v1h-1zM21,16h1v1h-1zM23,16h2v1h-2zM26,16h4v1h-4zM32,16h2v1h-2zM35,16h1v1h-1zM4,17h1v1h-1zM7,17h1v1h-1zM9,17h1v1h-1zM12,17h1v1h-1zM15,17h6v1h-6zM23,17h1v1h-1zM25,17h1v1h-1zM28,17h2v1h-2zM31,17h1v1h-1zM33,17h3v1h-3zM4,18h1v1h-1zM6,18h1v1h-1zM8,18h1v1h-1zM10,18h1v1h-1zM14,18h3v1h-3zM18,18h1v1h-1zM23,18h3v1h-3zM28,18h1v1h-1zM30,18h4v1h-4zM5,19h1v1h-1zM7,19h1v1h-1zM9,19h1v1h-1zM11,19h2v1h-2zM14,19h2v1h-2zM20,19h1v1h-1zM23,19h1v1h-1zM25,19h1v1h-1zM29,19h2v1h-2zM32,19h3v1h-3zM5,20h1v1h-1zM8,20h3v1h-3zM14,20h4v1h-4zM22,20h1v1h-1zM25,20h3v1h-3zM29,20h2v1h-2zM32,20h3v1h-3zM4,21h1v1h-1zM7,21h1v1h-1zM9,21h1v1h-1zM16,21h1v1h-1zM18,21h2v1h-2zM21,21h2v1h-2zM24,21h7v1h-7zM32,21h2v1h-2zM35,21h2v1h-2zM7,22h2v1h-2zM10,22h3v1h-3zM14,22h3v1h-3zM19,22h3v1h-3zM24,22h2v1h-2zM28,22h1v1h-1zM31,22h2v1h-2zM34,22h2v1h-2zM7,23h2v1h-2zM12,23h1v1h-1zM14,23h1v1h-1zM17,23h1v1h-1zM19,23h1v1h-1zM21,23h1v1h-1zM23,23h1v1h-1zM26,23h3v1h-3zM32,23h1v1h-1zM35,23h2v1h-2zM6,24h1v1h-1zM8,24h5v1h-5zM14,24h1v1h-1zM16,24h1v1h-1zM18,24h5v1h-5zM24,24h2v1h-2zM33,24h2v1h-2zM36,24h1v1h-1zM4,25h3v1h-3zM8,25h2v1h-2zM11,25h1v1h-1zM13,25h2v1h-2zM18,25h1v1h-1zM20,25h2v1h-2zM23,25h3v1h-3zM27,25h1v1h-1zM30,25h2v1h-2zM33,25h1v1h-1zM36,25h1v1h-1zM6,26h2v1h-2zM10,26h1v1h-1zM12,26h1v1h-1zM14,26h1v1h-1zM18,26h1v1h-1zM20,26h2v1h-2zM25,26h1v1h-1zM27,26h1v1h-1zM29,26h2v1h-2zM33,26h4v1h-4zM5,27h1v1h-1zM7,27h2v1h-2zM11,27h2v1h-2zM14,27h1v1h-1zM18,27h1v1h-1zM20,27h1v1h-1zM22,27h3v1h-3zM27,27h1v1h-1zM30,27h2v1h-2zM33,27h1v1h-1zM35,27h2v1h-2zM4,28h1v1h-1zM8,28h3v1h-3zM19,28h1v1h-1zM21,28h1v1h-1zM26,28h7v1h-7zM35,28h2v1h-2zM12,29h1v1h-1zM14,29h2v1h-2zM17,29h9v1h-9zM28,29h1v1h-1zM32,29h2v1h-2zM4,30h7v1h-7zM12,30h3v1h-3zM17,30h1v1h-1zM22,30h4v1h-4zM27,30h2v1h-2zM30,30h1v1h-1zM32,30h1v1h-1zM35,30h1v1h-1zM4,31h1v1h-1zM10,31h1v1h-1zM12,31h1v1h-1zM14,31h1v1h-1zM17,31h4v1h-4zM22,31h1v1h-1zM24,31h2v1h-2zM27,31h2v1h-2zM32,31h3v1h-3zM4,32h1v1h-1zM6,32h3v1h-3zM10,32h1v1h-1zM13,32h1v1h-1zM15,32h5v1h-5zM23,32h10v1h-10zM34,32h1v1h-1zM36,32h1v1h-1zM4,33h1v1h-1zM6,33h3v1h-3zM10,33h1v1h-1zM12,33h3v1h-3zM17,33h1v1h-1zM19,33h1v1h-1zM21,33h1v1h-1zM24,33h2v1h-2zM27,33h1v1h-1zM31,33h1v1h-1zM36,33h1v1h-1zM4,34h1v1h-1zM6,34h3v1h-3zM10,34h1v1h-1zM12,34h2v1h-2zM19,34h2v1h-2zM22,34h1v1h-1zM26,34h1v1h-1zM30,34h2v1h-2zM33,34h2v1h-2zM4,35h1v1h-1zM10,35h1v1h-1zM13,35h1v1h-1zM17,35h2v1h-2zM20,35h4v1h-4zM26,35h4v1h-4zM31,35h2v1h-2zM36,35h1v1h-1zM4,36h7v1h-7zM12,36h2v1h-2zM15,36h1v1h-1zM17,36h1v1h-1zM19,36h3v1h-3zM23,36h1v1h-1zM25,36h1v1h-1zM27,36h1v1h-1zM30,36h1v1h-1zM32,36h1v1h-1zM34,36h1v1h-1z" fill="#0F2A44"/></svg>
+            <div class="qr-label">GitHub</div>
+          </div>
+        </header>
+
+        <!-- ==================== ROW 1: BLOCK 01 & BLOCK 02 ==================== -->
+        <div class="row-top">
+          <!-- BLOCK 01 -->
+          <section class="card">
+            <div class="sec-head">
+              <span class="sec-num">01</span>
+              <h2 class="sec-title">問題與動機</h2>
+            </div>
+
+            <div class="trap-grid">
+              <div class="trap-item">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 19h18M5 15l4-6 4 4 6-8" />
+                  </svg>
+                  <h4>① 看不懂型態</h4>
+                </div>
+                <p>K 線圖人人看得到，但認不出 M 頭、W 底、頭肩頂，也不知道代表買方強還是賣方強。</p>
+              </div>
+
+              <div class="trap-item">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 5h18l-7 8v6l-4-2v-4L3 5z" />
+                  </svg>
+                  <h4>② 檔數太多不知從何找</h4>
+                </div>
+                <p>台股 150 檔與美股 S&amp;P 100 每日波動，人工逐檔篩選耗時費力，不知從哪檔開始。</p>
+              </div>
+
+              <div class="trap-item">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                  </svg>
+                  <h4>③ 資訊太分散</h4>
+                </div>
+                <p>型態、新聞、選股、風險要到不同平台分別查找，跨來源整合非常花時間。</p>
+              </div>
+
+              <div class="trap-item">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 19V5M4 19h16M8 14v5M13 9v10M18 12v7" />
+                  </svg>
+                  <h4>④ 不知技術分析準不準</h4>
+                </div>
+                <p>網傳「W 底會漲」，但回測台股 0050 發現多數型態不穩定（W 底訓練／驗證期超額報酬 <strong style="color:#be123c;">-2.39%</strong> 與 <strong style="color:#be123c;">+8.39%</strong>）。</p>
+              </div>
+            </div>
+
+            <div class="solution-bar">
+              <strong>核心差異：</strong>現有 App 只給圖，不會解釋，也不會告訴你準不準。
+            </div>
+          </section>
+
+          <!-- BLOCK 02 -->
+          <section class="card">
+            <div class="sec-head">
+              <span class="sec-num blue">02</span>
+              <h2 class="sec-title">系統架構與資料流</h2>
+            </div>
+
+            <div class="svg-box">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 448" font-family="Noto Sans TC, Inter, sans-serif" role="img" aria-label="StockAgent 系統架構圖">
+                <defs>
+                  <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+                  </marker>
+                  <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+                  </marker>
+                  <marker id="arrow-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+                  </marker>
+                </defs>
+
+                <!-- 1. 使用者層 -->
+                <rect x="14" y="10" width="632" height="54" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2.2"/>
+                <text x="330" y="33" text-anchor="middle" fill="#1e3a8a" font-size="18.5" font-weight="800">使用者（FastAPI 整合網頁 / 終端機 CLI / 免 LLM 檢查指令）</text>
+                <text x="330" y="54" text-anchor="middle" fill="#475569" font-size="14.5" font-family="JetBrains Mono, monospace">stock-advisor · web.py · stock-advisor-tools / -memory / -prompt</text>
+
+                <!-- 數字核查（右側綠色護欄） -->
+                <rect x="678" y="10" width="308" height="152" rx="12" fill="#ecfdf5" stroke="#059669" stroke-width="2.2"/>
+                <rect x="678" y="10" width="308" height="34" rx="12" fill="#059669"/>
+                <rect x="678" y="30" width="308" height="14" fill="#059669"/>
+                <text x="832" y="33" text-anchor="middle" fill="#ffffff" font-size="17" font-weight="800">數字核查（verify.py）</text>
+                <text x="832" y="66" text-anchor="middle" fill="#047857" font-size="16.5" font-weight="800">防止 AI 亂編數字（免 LLM）</text>
+                <text x="832" y="92" text-anchor="middle" fill="#334155" font-size="15">✓ 確定性比對回答內百分比與金額</text>
+                <text x="832" y="114" text-anchor="middle" fill="#334155" font-size="15">✓ 驗證所有數字是否具工具依據</text>
+                <text x="832" y="138" text-anchor="middle" fill="#065f46" font-size="14.8" font-weight="700">✓ 擷取 MCP 圖檔與新聞資料廣度</text>
+
+                <!-- 箭頭：使用者 -> Agent -->
+                <line x1="330" y1="64" x2="330" y2="90" stroke="#1d4ed8" stroke-width="2.4" marker-end="url(#arrow-blue)"/>
+
+                <!-- 2. LangChain Agent 主腦 -->
+                <rect x="14" y="92" width="632" height="72" rx="12" fill="#0f172a" stroke="#1e3a5f" stroke-width="2.2"/>
+                <text x="330" y="118" text-anchor="middle" fill="#ffffff" font-size="19.5" font-weight="900">LangChain 1.x Agent（NVIDIA Nemotron 30B 推理模型）</text>
+                <text x="330" y="139" text-anchor="middle" fill="#7dd3fc" font-size="13.8" font-family="JetBrains Mono, monospace">create_agent · @dynamic_prompt(with_memories) · ToolRuntime · InMemorySaver</text>
+                <text x="330" y="157" text-anchor="middle" fill="#cbd5e1" font-size="14">每次呼叫 LLM 前即時重讀最新長期記憶，動態調度 9 個工具串聯</text>
+
+                <!-- 箭頭：Agent -> 數字核查 -> 使用者 -->
+                <line x1="646" y1="128" x2="676" y2="128" stroke="#059669" stroke-width="2.4" marker-end="url(#arrow-green)"/>
+                <line x1="678" y1="38" x2="648" y2="38" stroke="#059669" stroke-width="2.4" marker-end="url(#arrow-green)"/>
+
+                <!-- 箭頭：Agent -> 9 工具 -->
+                <line x1="132" y1="164" x2="132" y2="198" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+                <line x1="384" y1="164" x2="384" y2="198" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+                <line x1="620" y1="164" x2="620" y2="198" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+                <polyline points="560,164 560,182 868,182 868,198" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+                <!-- 3. 9 個工具（4 色分類圓角卡片） -->
+                <text x="16" y="191" fill="#1e3a5f" font-size="15.5" font-weight="800">9 個工具（四大核心技術子系統）</text>
+
+                <!-- Group A: 技術・選股・風控 -->
+                <rect x="14" y="200" width="236" height="140" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
+                <rect x="14" y="200" width="236" height="30" rx="10" fill="#dbeafe"/>
+                <rect x="14" y="218" width="236" height="12" fill="#dbeafe"/>
+                <text x="132" y="221" text-anchor="middle" fill="#1e3a8a" font-size="16.5" font-weight="800">技術・選股・風控（4）</text>
+                <text x="26" y="252" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">detect_pattern</text>
+                <text x="26" y="275" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">backtest_pattern</text>
+                <text x="26" y="298" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">screen_stock</text>
+                <text x="26" y="321" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">audit_investment_risk</text>
+
+                <!-- Group B: RAG 知識庫檢索 -->
+                <rect x="264" y="200" width="238" height="140" rx="10" fill="#ffffff" stroke="#0891b2" stroke-width="2"/>
+                <rect x="264" y="200" width="238" height="30" rx="10" fill="#cffafe"/>
+                <rect x="264" y="218" width="238" height="12" fill="#cffafe"/>
+                <text x="383" y="221" text-anchor="middle" fill="#155e75" font-size="16.5" font-weight="800">RAG 知識庫檢索（2）</text>
+                <text x="276" y="253" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">explain_concept</text>
+                <text x="276" y="274" fill="#475569" font-size="14.5">30 則知識庫 Chroma＋Rerank</text>
+                <text x="276" y="303" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">research_news</text>
+                <text x="276" y="324" fill="#475569" font-size="14.5">新聞 RAG 優先 → 多源上網</text>
+
+                <!-- Group C: MCP 畫圖伺服器 -->
+                <rect x="516" y="200" width="218" height="140" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+                <rect x="516" y="200" width="218" height="30" rx="10" fill="#fef3c7"/>
+                <rect x="516" y="218" width="218" height="12" fill="#fef3c7"/>
+                <text x="625" y="221" text-anchor="middle" fill="#92400e" font-size="16.5" font-weight="800">MCP 畫圖伺服器（1）</text>
+                <text x="528" y="254" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">show_chart</text>
+                <text x="528" y="278" fill="#78350f" font-size="14.8">FastMCP (stdio 獨立行程)</text>
+                <text x="528" y="301" fill="#78350f" font-size="14.8">Matplotlib 繪製 K 線圖、</text>
+                <text x="528" y="323" fill="#78350f" font-size="14.8">標註頸線與關鍵價位虛線</text>
+
+                <!-- Group D: 長期記憶 -->
+                <rect x="748" y="200" width="238" height="140" rx="10" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+                <rect x="748" y="200" width="238" height="30" rx="10" fill="#d1fae5"/>
+                <rect x="748" y="218" width="238" height="12" fill="#d1fae5"/>
+                <text x="867" y="221" text-anchor="middle" fill="#065f46" font-size="16.5" font-weight="800">長期記憶（2）</text>
+                <text x="760" y="252" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">get_user_memory</text>
+                <text x="760" y="275" fill="#0f172a" font-size="15" font-weight="600" font-family="JetBrains Mono, monospace">update_user_memory</text>
+                <text x="760" y="302" fill="#064e3b" font-size="14.8">LangGraph SqliteStore</text>
+                <text x="760" y="324" fill="#047857" font-size="14.5" font-weight="700" font-family="JetBrains Mono, monospace">data/memory.db (5 NS)</text>
+
+                <!-- 箭頭：工具 <-> 資料來源 -->
+                <line x1="132" y1="340" x2="132" y2="372" stroke="#475569" stroke-width="1.8" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+                <line x1="383" y1="340" x2="383" y2="372" stroke="#475569" stroke-width="1.8" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+                <line x1="625" y1="340" x2="625" y2="372" stroke="#475569" stroke-width="1.8" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+                <line x1="867" y1="340" x2="867" y2="372" stroke="#475569" stroke-width="1.8" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+
+                <!-- 4. 資料來源層 -->
+                <rect x="14" y="374" width="972" height="64" rx="10" fill="#ffffff" stroke="#1e3a5f" stroke-width="1.8"/>
+                <text x="500" y="400" text-anchor="middle" fill="#1e3a5f" font-size="16.2" font-weight="800">資料來源：台灣證券交易所（TWSE / TPEx）· Nasdaq（S&amp;P 100）· 多源財經新聞（Google / Bing / Yahoo / GDELT）</text>
+                <text x="500" y="425" text-anchor="middle" fill="#475569" font-size="14.5" font-family="JetBrains Mono, Noto Sans TC, sans-serif">本地共用資料庫：data/prices/（251 檔日線） · data/chroma/（雙向量庫） · data/memory.db（SQLite） · data/plots/</text>
+              </svg>
+            </div>
+          </section>
+        </div>
+
+        <!-- ==================== ROW 2: BLOCK 03 九大工具與課程對應 ==================== -->
+        <section class="card">
+          <div class="sec-head">
+            <span class="sec-num blue">03</span>
+            <h2 class="sec-title">九大工具總覽與課堂技術對應（W11–W15）</h2>
+          </div>
+
+          <table class="poster-table">
+            <thead>
+              <tr>
+                <th style="width: 21%;">工具名稱</th>
+                <th style="width: 49%;">核心功能與演算法亮點</th>
+                <th style="width: 14%;">支援市場</th>
+                <th style="width: 16%;">對應課程單元</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>detect_pattern</code></td>
+                <td>偵測 10 種型態（W 底、M 頭、頭肩、三角、箱型、吞噬、缺口），附突破量比與疑似除權息假缺口警示。</td>
+                <td class="col-market">台股上市（0050）</td>
+                <td class="hi-cell">W13 @tool 工具</td>
+              </tr>
+              <tr>
+                <td><code>backtest_pattern</code></td>
+                <td>統計 2024 起 0050 各型態 5/10/20 交易日勝率與超額報酬（Edge），切分訓練／驗證期防過擬合。</td>
+                <td class="col-market">台股 0050</td>
+                <td class="hi-cell">W13 @tool 工具</td>
+              </tr>
+              <tr>
+                <td><code>screen_stock</code></td>
+                <td>依價格、漲跌幅、MA、RSI、量比、創高創低篩選排行；自動對齊共同交易日並排除未還原跳動。</td>
+                <td class="col-market">台股 150＋美股 101</td>
+                <td class="hi-cell">W13 @tool 工具</td>
+              </tr>
+              <tr>
+                <td><code>audit_investment_risk</code></td>
+                <td>依持有期動態配權算出 0–100 總風險指數與損益兩平價，並比較單筆 vs. 分批定期定額（DCA）回撤。</td>
+                <td class="col-market">台股上市＋美股 101</td>
+                <td class="hi-cell">W13 工具＋W15 記憶</td>
+              </tr>
+              <tr>
+                <td><code>show_chart</code></td>
+                <td>透過 FastMCP 獨立伺服器（<code>stdio</code>）繪製 K 線圖，標註轉折點、頸線與關鍵虛線，支援測驗模式。</td>
+                <td class="col-market">台股上市</td>
+                <td class="hi-cell">W13 MCP Server</td>
+              </tr>
+              <tr>
+                <td><code>explain_concept</code></td>
+                <td>檢索 30 則繁中技術分析知識庫，經 Chroma 向量查詢＋NVIDIA Rerank 重排，解釋型態背後市場心理。</td>
+                <td class="col-market">通用知識庫</td>
+                <td class="hi-cell">W14 RAG＋Rerank</td>
+              </tr>
+              <tr>
+                <td><code>research_news</code></td>
+                <td>經 TWSE/Finnhub 驗身，先查本地 Chroma RAG 再多源上網抓全文，附實際漲跌幅主動更正方向誤判。</td>
+                <td class="col-market">台股（獨立版跨市場）</td>
+                <td class="hi-cell">W14 RAG＋W11 防護</td>
+              </tr>
+              <tr>
+                <td><code>get_user_memory</code><br><code>update_user_memory</code></td>
+                <td>基於 LangGraph <code>SqliteStore</code>（<code>data/memory.db</code>）與 <code>ToolRuntime</code> 讀寫、更新與刪除 5 類記憶，由 <code>@dynamic_prompt</code> 每輪即時刷新。</td>
+                <td class="col-market">全市場持久化</td>
+                <td class="hi-cell">W15 長期記憶全流程</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- ==================== ROW 3: BLOCK 04 實際工作流程演示 ==================== -->
+        <section class="card">
+          <div class="sec-head">
+            <span class="sec-num green">04</span>
+            <h2 class="sec-title">實際工作流程演示（跨對話記憶 × 新聞與風險審核 × MCP 繪圖 × 數字核查）</h2>
+          </div>
+
+          <div class="demo-grid">
+            <!-- 圖 1 -->
+            <div class="case-block">
+              <div class="case-header">
+                <h3 class="case-title">圖 1｜Step 1 寫入長期記憶</h3>
+                <span class="case-pill green">update_user_memory</span>
+              </div>
+              <div class="case-layout">
+                <div class="shot-frame">
+                  <img src="./長期記憶面板.png" alt="Step 1 跨對話長期記憶寫入畫面" />
+                </div>
+                <div class="callouts">
+                  <div class="callout-item">輸入「保守屬性、60 日週期、台積電 1000 股均價 1800 元、自選聯發科與 NVDA」。</div>
+                  <div class="callout-item green">左側面板即時寫入 <code>data/memory.db</code>，<span class="hi-green">自動數字核查通過</span>（2 筆關鍵數字皆有依據）。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 圖 3 -->
+            <div class="case-block">
+              <div class="case-header">
+                <h3 class="case-title">圖 3｜Step 3 MCP 即時繪製 K 線圖</h3>
+                <span class="case-pill amber">FastMCP · show_chart</span>
+              </div>
+              <div class="case-layout">
+                <div class="shot-frame">
+                  <img src="./2330.png" alt="Step 3 MCP 伺服器繪製之台積電 M 頭 K 線圖" />
+                </div>
+                <div class="callouts">
+                  <div class="callout-item amber"><code>show_chart</code> 獨立行程繪出 2330 台積電「M 頭形成中」原始高清圖。</div>
+                  <div class="callout-item">標註左頭 <code>2395</code>、頸線 <code>1970</code>、右頭 <code>2350</code> 與站上偏多／跌破偏空虛線，不喊單。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 圖 2 -->
+            <div class="case-block">
+              <div class="case-header">
+                <h3 class="case-title">圖 2｜Step 2 開新對話執行風險審核</h3>
+                <span class="case-pill">research_news → audit_risk</span>
+              </div>
+              <div class="case-layout">
+                <div class="shot-frame">
+                  <img src="./實際對話part1.png" alt="Step 2 開新對話自動帶入記憶並完成風險審核" />
+                </div>
+                <div class="callouts">
+                  <div class="callout-item rose">點「開新對話」後問加碼 20 萬買台積電放一個月；自動讀取記憶算出總風險 <span class="hi-red">62.8（偏高）</span>。</div>
+                  <div class="callout-item green">精算損益兩平價 <strong>1827.96 TWD</strong>，對比單筆（最差回撤 <span class="hi-red">-17.41%</span>）與分批 DCA（<span class="hi-green">-13.76%</span>）。</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 圖 4 -->
+            <div class="case-block">
+              <div class="case-header">
+                <h3 class="case-title">圖 4｜Step 4 廣度標註與核查抓漏</h3>
+                <span class="case-pill green">verify.py 防幻覺</span>
+              </div>
+              <div class="case-layout">
+                <div class="shot-frame">
+                  <img src="./實際對話Part2.png" alt="Step 4 資料廣度標註與確定性數字核查實戰抓漏" />
+                </div>
+                <div class="callouts">
+                  <div class="callout-item">對話內嵌 MCP K 線圖並標示新聞廣度（中：2 篇／2 家不同媒體）。</div>
+                  <div class="callout-item rose"><code>verify.py</code> 實戰揪出模型自行心算、工具未回傳的數字「<span class="hi-red">1094</span>」並警示人工確認。</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROW 4: BLOCK 05 & BLOCK 06 ==================== -->
+        <div class="row-bottom">
+          <!-- BLOCK 05 -->
+          <section class="card">
+            <div class="sec-head">
+              <span class="sec-num green">05</span>
+              <h2 class="sec-title">防幻覺護欄與工程實證</h2>
+            </div>
+
+            <div class="guard-grid">
+              <div class="guard-card">
+                <h4>確定性數字核查（verify.py）</h4>
+                <p>不靠 LLM，逐一比對回答內百分比與金額是否出自本輪工具回傳，主動抓漏。</p>
+              </div>
+              <div class="guard-card blue">
+                <h4>官方驗身與防提示注入</h4>
+                <p>TWSE／TPEx＋Finnhub 驗證公司身分，外部新聞以 <code>&lt;untrusted_article&gt;</code> 隔離。</p>
+              </div>
+              <div class="guard-card amber">
+                <h4>跨套件測驗模式（quiz_mode）</h4>
+                <p>同步鎖定新聞、股價與 MCP 截止日防未來洩漏，事後自動比對後 1/5/20 日漲跌。</p>
+              </div>
+              <div class="guard-card navy">
+                <h4>跨市場交易日與行情防呆</h4>
+                <p>自動對齊各市場共同交易日，排除台股未還原除權息異常跳動並標註幣別。</p>
+              </div>
+            </div>
+
+            <div class="sub-heading">思考模式開／關基準實測（工程取捨）</div>
+            <table class="poster-table compact">
+              <thead>
+                <tr>
+                  <th style="width: 24%;">模組</th>
+                  <th style="width: 31%;">關思考實測</th>
+                  <th style="width: 28%;">開思考實測</th>
+                  <th style="width: 17%; white-space: nowrap;">預設策略</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td style="white-space: nowrap;">整合版<br><code>stock-advisor</code></td>
+                  <td>5 題工具全對，但 <strong style="color:#be123c;">2 題參數填錯</strong>（10–74s）</td>
+                  <td>參數全對、答案正確（48–250s）</td>
+                  <td class="hi-cell">預設 ON</td>
+                </tr>
+                <tr>
+                  <td style="white-space: nowrap;">獨立新聞版<br><code>news-research</code></td>
+                  <td>提速 <strong style="color:#047857;">2–14×</strong>（24–34s），0 實質錯誤</td>
+                  <td>偶發超時空答（48–354s）</td>
+                  <td class="hi-cell">預設 OFF</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="cli-box">
+              <strong>離線檢查與自動化測試：</strong>提供 <code>stock-advisor-tools</code>／<code>-memory</code>／<code>-prompt</code> 免 LLM 檢查指令，搭配 <strong>59+</strong> 項離線自動化測試全數通過。
+            </div>
+          </section>
+
+          <!-- BLOCK 06 -->
+          <section class="card">
+            <div class="sec-head">
+              <span class="sec-num">06</span>
+              <h2 class="sec-title">團隊分工表</h2>
+            </div>
+
+            <table class="poster-table team-table">
+              <thead>
+                <tr>
+                  <th style="width: 13%;">組員</th>
+                  <th style="width: 24%;">核心負責模組</th>
+                  <th style="width: 63%;">具體技術實作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="member-name">尹康宸</td>
+                  <td class="member-role">新聞 RAG 流程<br>長期記憶系統</td>
+                  <td>
+                    <ul class="contrib-list">
+                      <li>設計新聞本地 Chroma RAG 優先檢索流程，完成 Bing／Alpha Vantage／Finnhub 多源 API 實測選型。</li>
+                      <li>主導長期記憶升級為 W15 <code>SqliteStore</code>＋<code>ToolRuntime</code>＋<code>@dynamic_prompt</code>，補齊完整增刪清空。</li>
+                    </ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="member-name">王鎌禕</td>
+                  <td class="member-role">技術型態與回測<br>MCP K 線繪圖</td>
+                  <td>
+                    <ul class="contrib-list">
+                      <li>實作 10 種技術型態偵測、0050 歷史回測參數調校與 30 則繁中知識庫 Chroma RAG＋Rerank。</li>
+                      <li>建置 FastMCP <code>show_chart</code> 繪圖伺服器及 <code>research_news</code> 實際股價漲跌幅對照封裝。</li>
+                    </ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="member-name">張沐衡</td>
+                  <td class="member-role">跨市場條件選股<br>台美股資料庫</td>
+                  <td>
+                    <ul class="contrib-list">
+                      <li>實作 <code>screen_stock</code> 多指標篩選排行、共同交易日對齊與除權息異常跳動排除。</li>
+                      <li>建置台股 150＋美股 S&amp;P 100（共 251 檔）日線股價資料庫、更新腳本與 40 項單元測試。</li>
+                    </ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="member-name">劉碩文</td>
+                  <td class="member-role">新聞最終版核查<br>整合與測驗模式</td>
+                  <td>
+                    <ul class="contrib-list">
+                      <li>強化最終版多源上網檢索、TWSE/Finnhub 官方公司驗身、五段式引用核查與思考模式實測。</li>
+                      <li>主導跨模組初期整併、統一台灣時間（UTC+8）與 <code>quiz_mode</code> 無未來洩漏回測測驗。</li>
+                    </ul>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="member-name">李硯諶</td>
+                  <td class="member-role">個人化風險審核<br>核查與整合網頁</td>
+                  <td>
+                    <ul class="contrib-list">
+                      <li>實作 <code>audit_investment_risk</code> 動態權重風險審核與單筆／DCA 壓力測試、<code>verify.py</code> 數字核查。</li>
+                      <li>開發 FastAPI 整合網頁介面、記憶初版、免 LLM 檢查指令與跨套件重構。</li>
+                    </ul>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </div>
+
+        <!-- ==================== FOOTER ==================== -->
+        <footer class="disclaimer">
+          <div>
+            <strong>免責聲明：</strong>本系統僅提供技術訊號偵測、歷史回測統計、公開新聞整理與進場前風險試算參考，不構成任何投資或買賣建議；歷史表現不代表未來報酬。
+          </div>
+          <div class="ver">StockAgent v0.2.0 · NTU EE 115-1</div>
+        </footer>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    let currentMode = "fit";
+    function applyScale() {
+      const wrap = document.getElementById("scale-wrap");
+      const poster = document.getElementById("poster");
+      if (!wrap || !poster) return;
+      if (window.matchMedia("print").matches) {
+        wrap.style.transform = "";
+        wrap.style.height = "";
+        return;
+      }
+      const pw = poster.offsetWidth;
+      const ph = poster.offsetHeight;
+      const vw = Math.max(320, window.innerWidth - 48);
+      const vh = Math.max(320, window.innerHeight - 100);
+      let scale = 1;
+      if (currentMode === "fit") {
+        scale = Math.min(vw / pw, vh / ph, 1);
+      } else if (currentMode === "width") {
+        scale = Math.min(vw / pw, 1);
+      } else {
+        scale = 1;
+      }
+      wrap.style.transform = `scale(${scale})`;
+      wrap.style.width = `${pw}px`;
+      wrap.style.height = `${Math.ceil(ph * scale)}px`;
+    }
+    function setMode(mode) {
+      currentMode = mode;
+      ["fit", "width", "full"].forEach(m => {
+        const btn = document.getElementById("btn-" + m);
+        if (btn) btn.classList.toggle("active", m === mode);
+      });
+      applyScale();
+    }
+    window.addEventListener("load", applyScale);
+    window.addEventListener("resize", applyScale);
+    window.addEventListener("beforeprint", () => {
+      const wrap = document.getElementById("scale-wrap");
+      wrap.style.transform = "";
+      wrap.style.height = "";
+    });
+    window.addEventListener("afterprint", applyScale);
+  </script>
+</body>
+</html>
