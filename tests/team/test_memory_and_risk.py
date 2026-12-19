@@ -281,3 +281,79 @@ def test_inspect_cli_no_llm_commands(tmp_path, capsys):
     finally:
         close_store(store)
         set_store(prev)
+
+
+def test_extract_turn_artifacts_attaches_news_sub_tools():
+    """確認整合版工具紀錄會展開 research_news 內部的 rag_retrieve / multi_source_news_search / rag_index 子工具鏈。"""
+    from langchain_core.messages import ToolMessage
+
+    from stock_advisor.verify import extract_turn_artifacts
+
+    ai_msg = AIMessage(
+        content="",
+        tool_calls=[{"name": "research_news", "args": {"stock": "2330", "question": "法說會"}, "id": "call-news-1"}],
+    )
+    tool_payload = {
+        "tool": "research_news",
+        "used_web": False,
+        "sub_tools": [
+            {"name": "rag_retrieve", "status": "used", "detail": "命中本地 Chroma RAG 2 篇不同來源"},
+        ],
+    }
+    tool_msg = ToolMessage(content=json.dumps(tool_payload, ensure_ascii=False), tool_call_id="call-news-1")
+
+    artifacts = extract_turn_artifacts([ai_msg, tool_msg])
+    assert len(artifacts["tool_calls"]) == 1
+    call = artifacts["tool_calls"][0]
+    assert call["name"] == "research_news"
+    assert call["used_web"] is False
+    assert call["sub_tools"][0]["name"] == "rag_retrieve"
+    assert call["sub_tools"][0]["status"] == "used"
+
+
+def test_web_chat_stream_emits_steps_elapsed_and_done(tmp_path, monkeypatch):
+    """確認 /api/chat/stream SSE 端點會即時串流執行步驟、耗時秒數、工具完成狀態與最終回答。"""
+    from fastapi.testclient import TestClient
+    from langchain.tools import tool as lc_tool
+
+    from stock_advisor import web
+
+    class FakeToolModel(GenericFakeChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+    @lc_tool
+    def fake_news(stock: str) -> str:
+        """Fake news tool."""
+        return json.dumps({
+            "tool": "research_news",
+            "used_web": False,
+            "sub_tools": [{"name": "rag_retrieve", "status": "used", "detail": "命中本地 RAG 2 篇"}],
+        }, ensure_ascii=False)
+
+    store = open_store(tmp_path / "stream_memory.db")
+    prev = set_store(store)
+    try:
+        fake_model = FakeToolModel(messages=iter([
+            AIMessage(content="", tool_calls=[{"name": "fake_news", "args": {"stock": "2330"}, "id": "c-stream-1"}]),
+            AIMessage(content="台積電新聞已由本地 RAG 整理完成。"),
+        ]))
+        fake_agent = create_agent(fake_model, tools=[fake_news], checkpointer=InMemorySaver(), store=store)
+
+        async def _fake_get_agent(_use_thinking: bool):
+            return fake_agent
+
+        monkeypatch.setattr(web, "_get_agent", _fake_get_agent)
+        resp = TestClient(web.app).post("/api/chat/stream", json={"message": "台積電最新消息", "thread_id": "t-stream"})
+        assert resp.status_code == 200
+        body = resp.text
+        assert "event: step" in body
+        assert '"kind": "tool_call"' in body
+        assert '"kind": "tool_done"' in body
+        assert '"name": "rag_retrieve"' in body
+        assert "event: done" in body
+        assert '"elapsed_sec":' in body
+        assert "台積電新聞已由本地 RAG 整理完成。" in body
+    finally:
+        close_store(store)
+        set_store(prev)

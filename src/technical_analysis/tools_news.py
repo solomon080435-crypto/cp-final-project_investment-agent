@@ -48,7 +48,12 @@ def research(code: str, question: str) -> dict:
     try:
         evidence, used_web, calls = _get_pipeline().collect(query)
     except EvidenceNotFoundError as e:
-        return {"error": f"找不到 {name or code} 近期相關的新聞：{e}", "price_move": move, "steps": e.tool_calls}
+        return {
+            "error": f"找不到 {name or code} 近期相關的新聞：{e}",
+            "price_move": move,
+            "steps": [c.get("detail", "") for c in e.tool_calls],
+            "sub_tools": e.tool_calls,
+        }
     
     from news_research.prompting import evidence_strength
 
@@ -60,6 +65,7 @@ def research(code: str, question: str) -> dict:
         "used_web": used_web,
         "evidence_strength": evidence_strength(top_evidence),
         "steps": [c.get("detail", "") for c in calls],
+        "sub_tools": calls,
         "news": [
             {
                 "title": x.title,

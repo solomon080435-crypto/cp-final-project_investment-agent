@@ -2,6 +2,27 @@
 
 各子模組詳細紀錄：新聞分析早期歷程見 `docs/news/history.md`。
 
+## 2026-12-19 (4) — 整合版介面升級：展開新聞子工具鏈、固定側欄／頂欄、粗體工具名與 SSE 串流視覺化進度
+
+### 為什麼
+- 整合版網頁（`stock_advisor.web`）與終端機原先只顯示外層工具名 `research_news`，無法直接看出該次新聞查詢是「僅命中本地 Chroma RAG（`rag_retrieve`）」還是「觸發上網搜尋（`multi_source_news_search`）並寫回 RAG（`rag_index`）」。
+- 採方案 A 透傳內部子工具明細，保留原有 9 工具設計不變、不增加 LLM 決策負擔，即可於單一整合介面完整展示 RAG 優先循環。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 透傳子工具明細 | `src/technical_analysis/tools_news.py` 在 `research()` 回傳 JSON 補上 `"sub_tools": calls`（包含各步驟 `name`、`status`、`detail`） |
+| 擷取與綁定 | `src/stock_advisor/verify.py` 的 `extract_turn_artifacts()` 依 `tool_call_id`（或工具名）將 `sub_tools` 與 `used_web` 掛回對應的 `tool_calls` 項目 |
+| 網頁與終端機呈現 | `src/stock_advisor/static/index.html` 固定左側「長期記憶面板」與頂部「標題／開新對話欄」（僅中間對話區捲動），工具摘要列與展開明細內所有外層／內部子工具名稱皆以粗體突顯；`src/stock_advisor/chat.py` 同步縮排列印 |
+| 串流視覺化進度 | `src/stock_advisor/web.py` 新增 `POST /api/chat/stream`（SSE 串流 `agent.astream(..., stream_mode="updates")`）；前端於回覆上方新增低透明度可折疊 `details.trace-box`，即時跳動顯示已耗時秒數與每一步工具／RAG／核查狀態，完成後自動折疊 |
+| 離線測試 | `tests/team/test_memory_and_risk.py` 新增 `test_extract_turn_artifacts_attaches_news_sub_tools` 與 `test_web_chat_stream_emits_steps_elapsed_and_done` |
+
+### 驗證
+- 執行 `uv run pytest tests/team/test_memory_and_risk.py tests/team/test_team_agent.py -k "not test_thinking_switch"` 全部通過（21 passed）。
+
+---
+
 ## 2026-12-19 (3) — 長期記憶全面對齊 W15 課堂架構（SqliteStore + ToolRuntime + @dynamic_prompt）與分工表更新
 
 ### 為什麼

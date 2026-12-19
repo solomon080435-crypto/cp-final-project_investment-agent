@@ -49,6 +49,10 @@ async def chat(thinking: bool | None = None) -> None:
         artifacts = extract_turn_artifacts(turn_msgs)
         for c in artifacts["tool_calls"]:
             print(f"  → 呼叫 {c['name']}({json.dumps(c['args'], ensure_ascii=False)})")
+            for sub in c.get("sub_tools") or []:
+                status_tag = f" [{sub['status']}]" if sub.get("status") else ""
+                detail_tag = f"：{sub['detail']}" if sub.get("detail") else ""
+                print(f"      ↳ {sub['name']}{status_tag}{detail_tag}")
         seen = len(msgs)
         ans = text_of(msgs[-1]).strip()
         print("StockAgent：" + (ans or "（模型還是沒有產生回答，請換個說法再問一次）"))

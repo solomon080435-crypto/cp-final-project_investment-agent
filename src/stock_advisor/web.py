@@ -8,12 +8,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from langchain.agents import create_agent
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import BaseModel, Field
@@ -26,7 +28,7 @@ from quiz_mode.session import QUIZ_EXCLUDED_TOOLS, activate, cutoff_day  # noqa:
 from technical_analysis.chat import ask, text_of  # noqa: E402
 from stock_advisor.agent import PERSONA, build_agent, get_team_llm, load_tools, thinking_enabled  # noqa: E402
 from stock_advisor.memory import clear_all, format_context_summary, get_store, load_profile, search_decisions  # noqa: E402
-from stock_advisor.verify import extract_turn_artifacts, verify_turn_numbers  # noqa: E402
+from stock_advisor.verify import _parse_tool_payloads, extract_turn_artifacts, verify_turn_numbers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PLOTS_DIR = ROOT / "data" / "plots"
@@ -141,3 +143,185 @@ async def api_chat(req: ChatRequest) -> dict:
         "verification": verification,
         "memory": _memory_payload(),
     }
+
+
+def _sse(event: str, payload: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _summarize_tool_result(tool_name: str, content) -> tuple[str, list[dict]]:
+    """從工具回傳擷取精簡進度文字與內部子工具（供即時可視化步驟使用）。"""
+    _, payloads = _parse_tool_payloads(content)
+    sub_tools: list[dict] = []
+    detail = ""
+    for data in payloads:
+        if isinstance(data.get("sub_tools"), list):
+            sub_tools = [
+                {
+                    "name": str(s.get("name", "")),
+                    "status": str(s.get("status", "")),
+                    "detail": str(s.get("detail", "")),
+                }
+                for s in data["sub_tools"]
+                if isinstance(s, dict) and s.get("name")
+            ]
+        if data.get("tool") == "research_news":
+            if data.get("used_web") is False:
+                detail = "命中本地 Chroma RAG，未觸發上網搜尋"
+            elif data.get("used_web") is True:
+                detail = "已完成上網檢索並寫回本地 RAG"
+        elif data.get("tool") == "audit_investment_risk" and isinstance(data.get("risk_summary"), dict):
+            rs = data["risk_summary"]
+            detail = f"總風險指數 {rs.get('risk_index')}（{rs.get('risk_level')}）"
+        elif data.get("image"):
+            detail = f"已產生 K 線圖 {Path(str(data['image']).replace('\\\\', '/')).name}"
+        elif data.get("error"):
+            detail = f"回報錯誤：{str(data['error'])[:80]}"
+    return detail, sub_tools
+
+
+async def _stream_agent_turn(agent, message: str, cfg: dict, started: float):
+    """串流執行一輪 Agent，即時回報模型呼叫工具與工具完成的每個步驟。"""
+    turn_msgs: list = []
+
+    async def _run_once(user_text: str):
+        async for chunk in agent.astream(
+            {"messages": [{"role": "user", "content": user_text}]},
+            cfg,
+            stream_mode="updates",
+        ):
+            for node, update in chunk.items():
+                msgs = update.get("messages", []) if isinstance(update, dict) else []
+                for m in msgs:
+                    turn_msgs.append(m)
+                    elapsed = round(time.perf_counter() - started, 1)
+                    calls = getattr(m, "tool_calls", None) or []
+                    if calls:
+                        yield {
+                            "type": "step",
+                            "elapsed": elapsed,
+                            "kind": "tool_call",
+                            "tools": [c["name"] for c in calls],
+                            "text": "模型決定呼叫工具",
+                        }
+                    elif getattr(m, "type", "") == "tool":
+                        tname = getattr(m, "name", "") or "tool"
+                        detail, sub_tools = _summarize_tool_result(tname, m.content)
+                        yield {
+                            "type": "step",
+                            "elapsed": elapsed,
+                            "kind": "tool_done",
+                            "tool": tname,
+                            "detail": detail,
+                            "sub_tools": sub_tools,
+                        }
+                    elif node == "model" and text_of(m).strip():
+                        yield {
+                            "type": "step",
+                            "elapsed": elapsed,
+                            "kind": "model_done",
+                            "text": "模型已生成回答，準備進行確定性數字核查",
+                        }
+
+    async for ev in _run_once(message):
+        yield ev
+
+    if not turn_msgs or not text_of(turn_msgs[-1]).strip():
+        yield {
+            "type": "step",
+            "elapsed": round(time.perf_counter() - started, 1),
+            "kind": "info",
+            "text": "模型未產生文字回覆，自動重試一次…",
+        }
+        async for ev in _run_once("你剛剛沒有產生回答。請用繁體中文回答我上一個問題，需要資料就呼叫工具。"):
+            yield ev
+
+    yield {"type": "_msgs", "messages": turn_msgs}
+
+
+@app.post("/api/chat/stream")
+async def api_chat_stream(req: ChatRequest) -> StreamingResponse:
+    """SSE 串流對話端點：即時回報耗時秒數與每一步工具／RAG／核查執行狀態。"""
+    use_thinking = thinking_enabled(req.thinking)
+    is_quiz = bool(req.quiz_start and req.quiz_end)
+    if bool(req.quiz_start) != bool(req.quiz_end):
+        raise HTTPException(status_code=422, detail="測驗模式需要同時填寫開始與結束日期。")
+
+    async def event_gen():
+        started = time.perf_counter()
+        mode_label = "開啟思考模式" if use_thinking else "關閉思考模式"
+        yield _sse("step", {
+            "elapsed": 0.0,
+            "kind": "info",
+            "text": f"已接收提問（{mode_label}{'｜測驗模式' if is_quiz else ''}），讀取長期記憶並啟動推理…",
+        })
+
+        async with _LOCK:
+            memory_before = format_context_summary(get_store())
+            turn_msgs: list = []
+            try:
+                if is_quiz:
+                    window = window_from_dates(req.quiz_start or "", req.quiz_end or "", "quiz")
+                    end = cutoff_day(window)
+                    start = window.label().split(" ", 1)[1].split("~")[0].strip()
+                    yield _sse("step", {
+                        "elapsed": round(time.perf_counter() - started, 1),
+                        "kind": "info",
+                        "text": f"測驗模式鎖定資料視窗：{start} ～ {end}",
+                    })
+                    with activate(window):
+                        tools = [t for t in await load_tools() if t.name not in QUIZ_EXCLUDED_TOOLS]
+                        agent = create_agent(
+                            model=get_team_llm(use_thinking),
+                            tools=tools,
+                            system_prompt=PERSONA + QUIZ_RULES.format(start=start, end=end),
+                            checkpointer=InMemorySaver(),
+                        )
+                        cfg = {"configurable": {"thread_id": f"quiz-{req.thread_id}"}}
+                        async for ev in _stream_agent_turn(agent, req.message, cfg, started):
+                            if ev["type"] == "_msgs":
+                                turn_msgs = ev["messages"]
+                            else:
+                                yield _sse("step", ev)
+                else:
+                    agent = await _get_agent(use_thinking)
+                    cfg = {"configurable": {"thread_id": req.thread_id}}
+                    async for ev in _stream_agent_turn(agent, req.message, cfg, started):
+                        if ev["type"] == "_msgs":
+                            turn_msgs = ev["messages"]
+                        else:
+                            yield _sse("step", ev)
+            except Exception as error:
+                yield _sse("error", {
+                    "elapsed": round(time.perf_counter() - started, 1),
+                    "detail": f"{type(error).__name__}: {error}",
+                })
+                return
+
+        answer = text_of(turn_msgs[-1]).strip() if turn_msgs else ""
+        answer = answer or "（模型沒有產生回答，請換個說法再試一次）"
+        artifacts = extract_turn_artifacts(turn_msgs)
+        verification = verify_turn_numbers(answer, req.message, artifacts["tool_texts"], memory_before)
+        total_sec = round(time.perf_counter() - started, 1)
+        yield _sse("step", {
+            "elapsed": total_sec,
+            "kind": "info",
+            "text": f"完成確定性數字核查（{verification['summary']}）",
+        })
+        yield _sse("done", {
+            "answer": answer,
+            "thinking": use_thinking,
+            "quiz_mode": is_quiz,
+            "elapsed_sec": total_sec,
+            "tool_calls": artifacts["tool_calls"],
+            "charts": [f"/api/plots/{name}" for name in artifacts["charts"]],
+            "evidence_strength": artifacts["evidence_strength"],
+            "verification": verification,
+            "memory": _memory_payload(),
+        })
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

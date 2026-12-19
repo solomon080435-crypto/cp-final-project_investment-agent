@@ -7,16 +7,17 @@
   <style>
     :root { font-family: system-ui, "Microsoft JhengHei", sans-serif; color: #172033; background: #f8fafc; }
     * { box-sizing: border-box; }
-    body { margin: 0; display: grid; grid-template-columns: 300px 1fr; min-height: 100vh; }
-    aside { background: #ffffff; border-right: 1px solid #e2e8f0; padding: 1.25rem; overflow-y: auto; }
-    main { display: flex; flex-direction: column; max-width: 920px; width: 100%; margin: 0 auto; padding: 1.25rem; }
+    body { margin: 0; display: grid; grid-template-columns: 300px 1fr; height: 100vh; overflow: hidden; }
+    aside { background: #ffffff; border-right: 1px solid #e2e8f0; padding: 1.25rem; height: 100vh; overflow-y: auto; }
+    main { display: flex; flex-direction: column; max-width: 920px; width: 100%; height: 100vh; overflow: hidden; margin: 0 auto; padding: 0 1.25rem 1.1rem; }
+    .topbar { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.1rem 0 .75rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; margin-bottom: .75rem; }
     h1 { font-size: 1.25rem; margin: 0 0 .25rem; }
     h2 { font-size: .95rem; margin: 1rem 0 .4rem; color: #334155; border-bottom: 1px solid #e2e8f0; padding-bottom: .25rem; }
     .sub { font-size: .82rem; color: #64748b; margin: 0 0 1rem; }
     .chip { display: inline-block; background: #eff6ff; color: #1d4ed8; padding: .15rem .5rem; border-radius: 999px; font-size: .78rem; margin: .15rem .25rem .15rem 0; }
     .mem-list { list-style: none; padding: 0; margin: 0; font-size: .84rem; line-height: 1.5; }
     .mem-list li { margin: .25rem 0; padding: .35rem .5rem; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0; }
-    #chat { flex: 1; display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1rem; }
+    #chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1rem; padding: .15rem .35rem .85rem 0; }
     .msg { padding: .9rem 1.1rem; border-radius: 10px; line-height: 1.65; }
     .msg.user { background: #1d4ed8; color: #fff; align-self: flex-end; max-width: 80%; white-space: pre-wrap; }
     .msg.bot { background: #fff; border: 1px solid #dbe2ea; align-self: stretch; }
@@ -30,17 +31,44 @@
     .badge.info { background: #e0f2fe; color: #075985; }
     .charts img { max-width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; margin-top: .6rem; }
     details.tools { margin-top: .4rem; }
-    details.tools summary { cursor: pointer; color: #64748b; }
-    details.tools ul { margin: .35rem 0 0; padding-left: 1.2rem; font-family: ui-monospace, monospace; font-size: .78rem; }
-    form { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: .85rem; display: grid; gap: .6rem; }
+    details.tools summary { cursor: pointer; color: #475569; }
+    .tool-name { font-weight: 800; color: #0f172a; font-family: ui-monospace, monospace; }
+    details.tools ul { margin: .35rem 0 0; padding-left: 1.2rem; font-family: ui-monospace, monospace; font-size: .8rem; }
+    details.trace-box {
+      margin: 0 0 .65rem; padding: .42rem .7rem; border-radius: 8px;
+      background: #f1f5f9; border: 1px solid #e2e8f0; font-size: .79rem; color: #475569;
+      opacity: .68; transition: opacity .2s ease;
+    }
+    details.trace-box:hover { opacity: .94; }
+    details.trace-box.done { opacity: .55; }
+    details.trace-box.done:hover { opacity: .92; }
+    details.trace-box summary {
+      cursor: pointer; display: flex; align-items: center; gap: .45rem;
+      font-weight: 600; color: #475569; user-select: none;
+    }
+    .trace-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #2563eb;
+      display: inline-block; flex-shrink: 0; animation: trace-pulse 1.2s ease-in-out infinite;
+    }
+    details.trace-box.done .trace-dot { background: #16a34a; animation: none; }
+    details.trace-box.err .trace-dot { background: #dc2626; animation: none; }
+    @keyframes trace-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+    .trace-list {
+      list-style: none; margin: .42rem 0 .1rem; padding: .35rem 0 0 .1rem;
+      border-top: 1px dashed #cbd5e1; display: flex; flex-direction: column; gap: .24rem;
+      font-family: ui-monospace, system-ui, monospace; font-size: .76rem; line-height: 1.45;
+    }
+    .trace-time { color: #64748b; margin-right: .35rem; font-variant-numeric: tabular-nums; }
+    .trace-sub { margin: .15rem 0 .1rem 1.4rem; padding: 0; list-style: none; color: #64748b; }
+    form { flex: 0 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: .85rem; display: grid; gap: .6rem; }
     textarea { width: 100%; min-height: 70px; padding: .6rem; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; resize: vertical; }
     .controls { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; font-size: .85rem; }
     .left-ctrl { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
     button { background: #1d4ed8; color: #fff; border: 0; padding: .5rem 1.1rem; border-radius: 6px; cursor: pointer; font-weight: 600; }
     button.secondary { background: #e2e8f0; color: #334155; }
     button:disabled { opacity: .6; cursor: wait; }
-    #status { font-size: .85rem; color: #475569; min-height: 1.2rem; }
-    @media (max-width: 820px) { body { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid #e2e8f0; } }
+    #status { flex: 0 0 auto; font-size: .85rem; color: #475569; min-height: 1.2rem; margin: .35rem 0; }
+    @media (max-width: 820px) { body { grid-template-columns: 1fr; height: auto; overflow: visible; } aside, main { height: auto; overflow: visible; } aside { border-right: 0; border-bottom: 1px solid #e2e8f0; } }
   </style>
 </head>
 <body>
@@ -59,7 +87,7 @@
   </aside>
 
   <main>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem;">
+    <div class="topbar">
       <div>
         <h1>StockAgent — 個人化投資風險審核 Agent</h1>
         <p class="sub" style="margin:0;">整合 9 個工具：技術型態、歷史回測、跨市場選股、多源新聞、K 線 MCP、長期記憶與風險審核</p>
@@ -186,9 +214,7 @@
       chat.appendChild(div);
     }
 
-    function appendBot(data) {
-      const div = document.createElement("div");
-      div.className = "msg bot";
+    function buildBotBodyHtml(data) {
       let html = renderMd(data.answer);
       if (data.charts && data.charts.length) {
         html += '<div class="charts">' + data.charts.map(url =>
@@ -207,14 +233,73 @@
         }
       }
       if (data.tool_calls && data.tool_calls.length) {
-        html += `<details class="tools"><summary>本次呼叫了 ${data.tool_calls.length} 個工具（點擊展開）</summary><ul>` +
-          data.tool_calls.map(c => `<li>${esc(c.name)}(${esc(JSON.stringify(c.args))})</li>`).join("") +
+        const summaryHtml = data.tool_calls.map(c => {
+          const outer = `<strong class="tool-name">${esc(c.name)}</strong>`;
+          if (c.sub_tools && c.sub_tools.length) {
+            const subHtml = c.sub_tools.map(s => `<strong class="tool-name">${esc(s.name)}</strong>`).join(" → ");
+            const tag = c.used_web === false
+              ? `${subHtml}｜僅命中本地 RAG`
+              : subHtml;
+            return `${outer}（${tag}）`;
+          }
+          return outer;
+        }).join("、");
+        html += `<details class="tools"><summary>本次呼叫了 ${data.tool_calls.length} 個工具：${summaryHtml}（點擊展開）</summary><ul>` +
+          data.tool_calls.map(c => {
+            let item = `<li><strong class="tool-name">${esc(c.name)}</strong>(${esc(JSON.stringify(c.args))})`;
+            if (c.sub_tools && c.sub_tools.length) {
+              const modeTag = c.used_web === false
+                ? ' <span class="badge ok">命中本地 RAG，未上網</span>'
+                : (c.used_web === true ? ' <span class="badge info">已上網檢索並寫回 RAG</span>' : "");
+              item += modeTag + '<ul style="margin:.25rem 0 .25rem 1.2rem;">' +
+                c.sub_tools.map(s =>
+                  `<li>↳ <strong class="tool-name">${esc(s.name)}</strong>${s.status ? ` [${esc(s.status)}]` : ""}${s.detail ? `：${esc(s.detail)}` : ""}</li>`
+                ).join("") + "</ul>";
+            }
+            return item + "</li>";
+          }).join("") +
           "</ul></details>";
       }
       html += "</div>";
-      div.innerHTML = html;
+      return html;
+    }
+
+    function formatStepHtml(ev) {
+      const t = `[${Number(ev.elapsed || 0).toFixed(1)}s]`;
+      if (ev.kind === "tool_call") {
+        const names = (ev.tools || []).map(n => `<strong class="tool-name">${esc(n)}</strong>`).join("、");
+        return `<span class="trace-time">${t}</span>呼叫工具：${names}`;
+      }
+      if (ev.kind === "tool_done") {
+        let line = `<span class="trace-time">${t}</span>工具 <strong class="tool-name">${esc(ev.tool || "")}</strong> 完成${ev.detail ? `（${esc(ev.detail)}）` : ""}`;
+        if (ev.sub_tools && ev.sub_tools.length) {
+          line += '<ul class="trace-sub">' + ev.sub_tools.map(s =>
+            `<li>↳ <strong class="tool-name">${esc(s.name)}</strong>${s.status ? ` [${esc(s.status)}]` : ""}${s.detail ? `：${esc(s.detail)}` : ""}</li>`
+          ).join("") + "</ul>";
+        }
+        return line;
+      }
+      return `<span class="trace-time">${t}</span>${esc(ev.text || "")}`;
+    }
+
+    function createLiveBotSlot() {
+      const div = document.createElement("div");
+      div.className = "msg bot";
+      div.innerHTML =
+        `<details class="trace-box" open>` +
+          `<summary><span class="trace-dot"></span><span class="trace-title">Agent 執行中… 已耗時 0.0 秒（點擊折疊）</span></summary>` +
+          `<ul class="trace-list"></ul>` +
+        `</details>` +
+        `<div class="bot-body"></div>`;
       chat.appendChild(div);
-      div.scrollIntoView({ behavior: "smooth", block: "end" });
+      chat.scrollTop = chat.scrollHeight;
+      return {
+        root: div,
+        details: div.querySelector("details.trace-box"),
+        title: div.querySelector(".trace-title"),
+        list: div.querySelector(".trace-list"),
+        body: div.querySelector(".bot-body"),
+      };
     }
 
     document.getElementById("reset-btn").onclick = () => {
@@ -230,7 +315,6 @@
       appendUser(message);
       inputEl.value = "";
       sendBtn.disabled = true;
-      statusEl.textContent = "Agent 思考與呼叫工具中（開啟思考模式約需 30～120 秒）…";
 
       const payload = {
         message,
@@ -241,18 +325,88 @@
       const qe = document.getElementById("quiz-end").value;
       if (qs && qe) { payload.quiz_start = qs; payload.quiz_end = qe; }
 
+      const slot = createLiveBotSlot();
+      const startMs = performance.now();
+      let stepCount = 0;
+      const timerId = setInterval(() => {
+        const sec = ((performance.now() - startMs) / 1000).toFixed(1);
+        slot.title.textContent = `Agent 執行中… 已耗時 ${sec} 秒（點擊折疊）`;
+        statusEl.textContent = `Agent 處理中（已耗時 ${sec} 秒）…`;
+      }, 100);
+
+      const addTraceLine = (html) => {
+        stepCount += 1;
+        const li = document.createElement("li");
+        li.innerHTML = html;
+        slot.list.appendChild(li);
+        chat.scrollTop = chat.scrollHeight;
+      };
+
       try {
-        const res = await fetch("/api/chat", {
+        const res = await fetch("/api/chat/stream", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-        appendBot(data);
-        if (data.memory) renderMemory(data.memory);
-        statusEl.textContent = "完成。";
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try { const errJson = await res.json(); detail = errJson.detail || detail; } catch (_) {}
+          throw new Error(detail);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let buffer = "";
+        let finalData = null;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() || "";
+
+          for (const frame of frames) {
+            let evType = "message";
+            const dataLines = [];
+            for (const line of frame.split("\n")) {
+              if (line.startsWith("event:")) evType = line.slice(6).trim();
+              else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+            }
+            if (!dataLines.length) continue;
+            const obj = JSON.parse(dataLines.join("\n"));
+            if (evType === "step") {
+              addTraceLine(formatStepHtml(obj));
+            } else if (evType === "error") {
+              throw new Error(obj.detail || "執行失敗");
+            } else if (evType === "done") {
+              finalData = obj;
+            }
+          }
+        }
+
+        clearInterval(timerId);
+        const totalSec = finalData && finalData.elapsed_sec != null
+          ? Number(finalData.elapsed_sec).toFixed(1)
+          : ((performance.now() - startMs) / 1000).toFixed(1);
+
+        if (finalData) {
+          slot.details.classList.add("done");
+          slot.details.open = false;
+          slot.title.textContent = `執行歷程（總耗時 ${totalSec} 秒｜共 ${stepCount} 步驟，點擊展開）`;
+          slot.body.innerHTML = buildBotBodyHtml(finalData);
+          if (finalData.memory) renderMemory(finalData.memory);
+          statusEl.textContent = `完成（耗時 ${totalSec} 秒）。`;
+          chat.scrollTop = chat.scrollHeight;
+        } else {
+          throw new Error("串流提早結束，未收到完整回覆。");
+        }
       } catch (err) {
+        clearInterval(timerId);
+        const failSec = ((performance.now() - startMs) / 1000).toFixed(1);
+        slot.details.classList.add("err");
+        slot.title.textContent = `執行中斷（耗時 ${failSec} 秒）`;
+        addTraceLine(`<span class="trace-time">[${failSec}s]</span>發生錯誤：${esc(err.message)}`);
         statusEl.textContent = "發生錯誤：" + err.message;
       } finally {
         sendBtn.disabled = false;

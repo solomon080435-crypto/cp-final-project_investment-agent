@@ -88,21 +88,50 @@ def extract_turn_artifacts(turn_messages: list) -> dict:
     """從單輪對話訊息中擷取：工具呼叫清單、所有工具回傳文本、K 線圖檔名與新聞資料廣度。
     工具呼叫的參數（例如天數 120）也算進回傳文本，避免回答引用參數時被誤判成沒有依據。"""
     tool_calls: list[dict] = []
+    call_by_id: dict[str, dict] = {}
     tool_texts: list[str] = []
     charts: list[str] = []
     evidence_strength: dict | None = None
 
     for m in turn_messages:
         for c in getattr(m, "tool_calls", None) or []:
-            tool_calls.append({"name": c["name"], "args": c.get("args", {})})
+            entry = {"name": c["name"], "args": c.get("args", {})}
+            tool_calls.append(entry)
+            cid = c.get("id")
+            if cid:
+                call_by_id[str(cid)] = entry
         if getattr(m, "type", "") == "tool":
             text, payloads = _parse_tool_payloads(m.content)
             tool_texts.append(text)
+            target_call = call_by_id.get(str(getattr(m, "tool_call_id", "") or ""))
             for data in payloads:
                 if data.get("image"):
                     charts.append(Path(str(data["image"]).replace("\\", "/")).name)
                 if data.get("tool") == "research_news" and isinstance(data.get("evidence_strength"), dict):
                     evidence_strength = data["evidence_strength"]
+                raw_sub = data.get("sub_tools")
+                if isinstance(raw_sub, list) and raw_sub:
+                    normalized_sub = [
+                        {
+                            "name": str(item.get("name", "")),
+                            "status": str(item.get("status", "")),
+                            "detail": str(item.get("detail", "")),
+                        }
+                        for item in raw_sub
+                        if isinstance(item, dict) and item.get("name")
+                    ]
+                    if normalized_sub:
+                        matched = target_call
+                        if matched is None:
+                            tname = data.get("tool")
+                            matched = next(
+                                (tc for tc in tool_calls if tc["name"] == tname and "sub_tools" not in tc),
+                                None,
+                            )
+                        if matched is not None:
+                            matched["sub_tools"] = normalized_sub
+                            if isinstance(data.get("used_web"), bool):
+                                matched["used_web"] = data["used_web"]
 
     if tool_texts and tool_calls:
         tool_texts.append(json.dumps([c["args"] for c in tool_calls], ensure_ascii=False))
