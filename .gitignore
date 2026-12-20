@@ -16,6 +16,7 @@ data/registry/
 data/sources/
 data/plots/
 data/backtest.json
+data/backtest_by_cutoff/
 data/listed.json
 
 # macOS
@@ -26,3 +27,6 @@ data/memory.db*
 
 # 本機個人對話紀錄（不上傳、不下載）
 CONVERSATION_LOG.md
+# 測驗批次的執行紀錄（結果 CSV 會保留）
+data/quiz_results/*.log
+data/quiz_results/*.txt

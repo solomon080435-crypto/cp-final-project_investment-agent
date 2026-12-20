@@ -76,7 +76,7 @@ def test_google_news_pages_cover_each_recent_day_and_historical_range(monkeypatc
         "NVDA revenue in 2022",
         0,
         now,
-    ) == '"NVIDIA" revenue in 2022 after:2022-01-01 before:2023-01-01'
+    ) == '"NVIDIA" revenue after:2022-01-01 before:2023-01-01'  # 年份由 after/before 表達，搜尋詞是規劃器給的
     assert google_news_search._date_query("NVDA revenue in 2022", 1, now) is None
 
 

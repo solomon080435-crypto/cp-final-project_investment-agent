@@ -1,4 +1,4 @@
-# 合併說明（2026-12-13）：新聞核心改用 src/news_research/（ykc 維護的最新版 v0.2.0），
+# 合併說明（2026-12-13）：新聞核心改用 src/news_research/（尹康宸 維護的最新版 v0.2.0），
 # 不再使用 src/technical_analysis/news/ 那份舊複本（已刪除）。只改了下面三處 import 與 set_official_names：
 # v0.2.0 會自己用證交所／櫃買中心名單確認公司名稱，query 裡有正式名稱就會對到。
 import json

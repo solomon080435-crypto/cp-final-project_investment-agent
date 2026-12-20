@@ -274,7 +274,7 @@ def test_inspect_cli_no_llm_commands(tmp_path, capsys):
         # 3. 檢查工具列表（含 Python 工具與 MCP show_chart，且 ToolRuntime 隱藏）
         main_tools([])
         out_tools = capsys.readouterr().out
-        assert "共載入 9 個工具" in out_tools
+        assert "共載入 10 個工具" in out_tools
         assert "show_chart  [MCP server]" in out_tools
         assert "audit_investment_risk  [Python tool]" in out_tools
         assert "- runtime [" not in out_tools
@@ -357,3 +357,51 @@ def test_web_chat_stream_emits_steps_elapsed_and_done(tmp_path, monkeypatch):
     finally:
         close_store(store)
         set_store(prev)
+
+
+def test_quiz_mode_never_writes_memory_and_hides_later_items():
+    """測驗模式：不能寫入真正的長期記憶，也看不到截止日以後才記下的決定、自選股、持股；結束後一切恢復。（劉碩文）"""
+    from quiz_mode.session import QUIZ_EXCLUDED_TOOLS
+    from stock_advisor.memory import NS_DECISIONS, NS_HOLDINGS, NS_WATCHLIST, format_context_summary, load_profile
+
+    store = InMemoryStore()
+    store.put(NS_DECISIONS, "dec-0001", {"id": "dec-0001", "date": "2026-09-01", "code": "2330", "name": "台積電",
+                                         "reason": "法說會前布局", "outcome_note": ""})
+    store.put(NS_DECISIONS, "dec-0002", {"id": "dec-0002", "date": "2026-11-20", "code": "2330", "name": "台積電",
+                                         "reason": "跌深加碼", "outcome_note": "套牢"})
+    store.put(NS_WATCHLIST, "2330", {"code": "2330", "name": "台積電", "market": "TW", "note": "", "updated_at": "2026-09-01"})
+    store.put(NS_WATCHLIST, "2454", {"code": "2454", "name": "聯發科", "market": "TW", "note": "", "updated_at": "2026-11-20"})
+    store.put(NS_HOLDINGS, "2317", {"code": "2317", "name": "鴻海", "market": "TW", "shares": 1000, "avg_cost": 200,
+                                    "currency": "TWD", "updated_at": "2026-11-25"})
+    prev = set_store(store)
+    try:
+        assert "update_user_memory" in QUIZ_EXCLUDED_TOOLS
+        with activate(parse_range("20261001~20261015")):
+            res = json.loads(update_user_memory.invoke({"action": "add_watchlist", "stock": "2603"}))
+            assert "error" in res
+            seen = json.loads(get_user_memory.invoke({"category": "decisions", "stock": "2330"}))["data"]["decisions"]
+            assert [d["id"] for d in seen] == ["dec-0001"]
+            assert "共 1 筆" in format_context_summary(store)
+            seen_all = json.loads(get_user_memory.invoke({"category": "all"}))["data"]
+            assert [x["code"] for x in seen_all["watchlist"]] == ["2330"]
+            assert seen_all["holdings"] == []
+        assert len(load_profile(store)["watchlist"]) == 2  # 測驗中沒有寫入
+
+        # 測驗結束：可以正常寫入，也看得到全部紀錄
+        assert "error" not in json.loads(update_user_memory.invoke({"action": "add_watchlist", "stock": "2603"}))
+        assert len(load_profile(store)["watchlist"]) == 3
+        seen = json.loads(get_user_memory.invoke({"category": "decisions", "stock": "2330"}))["data"]["decisions"]
+        assert len(seen) == 2
+    finally:
+        set_store(prev)
+
+
+def test_verify_allows_rounding_but_not_lookalike_numbers():
+    """四捨五入可以（20.72 → 20.7%、21%）；長得像但不同的數字不行（126.53 裡的 26.5）。（劉碩文）"""
+    from stock_advisor.verify import verify_turn_numbers
+
+    tool_json = json.dumps({"return_20d_pct": 20.72, "close": 126.53, "ratio": 0.264})
+    for answer in ("漲 20.72%", "漲 20.7%", "漲約 21%", "跌 -20.7%", "占 26.4%", "收盤 126.53 元"):
+        assert verify_turn_numbers(answer, "q", [tool_json])["issues"] == [], answer
+    for answer in ("漲 26.5%", "漲 20.9%", "收盤 126.9 元"):
+        assert verify_turn_numbers(answer, "q", [tool_json])["issues"], answer

@@ -2,7 +2,7 @@
 
 這個套件不屬於任何一位組員；它只呼叫各套件提供的「時間截止」擴充點：
     news_research.freshness.set_window_override()   新聞只用這段期間發布的
-    technical_analysis.data.set_price_cutoff()                  Kamai 的工具只看到截止日以前的股價
+    technical_analysis.data.set_price_cutoff()                  王鎌禕 的工具只看到截止日以前的股價
     stock_screener.data.set_price_cutoff()              screen_stock 只看到截止日以前的股價（美股早一天）
 
     uv run stock-advisor --quiz 20260917~20260929 "問題"

@@ -23,7 +23,9 @@ from pydantic import BaseModel, Field
 load_dotenv()
 
 from news_research.freshness import window_from_dates  # noqa: E402
+from quiz_mode.assigned import question_for, validate  # noqa: E402
 from quiz_mode.cli import QUIZ_RULES  # noqa: E402
+from quiz_mode.runner import run_quiz_once  # noqa: E402
 from quiz_mode.session import QUIZ_EXCLUDED_TOOLS, activate, cutoff_day  # noqa: E402
 from technical_analysis.chat import ask, text_of  # noqa: E402
 from stock_advisor.agent import PERSONA, build_agent, get_team_llm, load_tools, thinking_enabled  # noqa: E402
@@ -64,6 +66,15 @@ async def _get_agent(use_thinking: bool):
     return _AGENTS[use_thinking]
 
 
+class QuizRequest(BaseModel):
+    """「開始測驗」按鈕：股票與日期直接由表單送到程式，不經過聊天的 LLM。"""
+
+    stock: str = Field(min_length=1, max_length=40)
+    start: str = Field(min_length=8, max_length=10)
+    end: str = Field(min_length=8, max_length=10)
+    thinking: bool | None = None
+
+
 @app.get("/", include_in_schema=False)
 def home() -> FileResponse:
     return FileResponse(PAGE)
@@ -88,6 +99,23 @@ def api_plot(filename: str) -> FileResponse:
     if path.parent != PLOTS_DIR.resolve() or not path.exists():
         raise HTTPException(status_code=404, detail="Chart not found.")
     return FileResponse(path, media_type="image/png")
+
+
+@app.post("/api/quiz")
+async def api_quiz(req: QuizRequest) -> dict:
+    """跑一題指定股票與期間的測驗，回傳程式讀到的預測與計分（約 1～5 分鐘）。"""
+    try:
+        checked = validate(req.stock, req.start, req.end)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    async with _LOCK:  # 測驗截止日是整個程式共用的設定，一次只跑一個請求
+        try:
+            result = await run_quiz_once(checked["range"], question_for(checked), thinking_enabled(req.thinking),
+                                         stock=checked["code"])
+        except Exception as error:
+            raise HTTPException(status_code=500, detail=f"{type(error).__name__}: {error}") from error
+    return {"stock": {"code": checked["code"], "name": checked["name"]},
+            **result, "warnings": checked["notes"] + result["warnings"]}
 
 
 @app.post("/api/chat")

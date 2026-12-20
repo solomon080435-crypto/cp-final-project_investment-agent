@@ -13,6 +13,7 @@ import trafilatura
 from news_research.freshness import TimeWindow, default_window
 from news_research.models import SourceDocument
 from news_research.relevance import extract_query_profile
+from news_research.time_leak import page_date_is_after
 
 # 建議可移至 config.py 管理
 FUZZY_THRESHOLD = 80
@@ -128,7 +129,9 @@ def _fetch_gdelt(alias: str, window: TimeWindow) -> list[dict]:
         return []
 
 
-def _resolve_and_extract(item: dict, aliases: tuple[str, ...]) -> SourceDocument | None:
+def _resolve_and_extract(
+    item: dict, aliases: tuple[str, ...], window: TimeWindow | None = None
+) -> SourceDocument | None:
     url = item["link"]
     if not url:
         return None
@@ -156,6 +159,11 @@ def _resolve_and_extract(item: dict, aliases: tuple[str, ...]) -> SourceDocument
         text = trafilatura.extract(downloaded, include_comments=False, include_tables=True)
         if not text or len(text.strip()) < MIN_CONTENT_LENGTH:
             return None
+        # Past period (quiz mode): drop the page if its own date is after the period (wrong search date or rewritten later)
+        if window is not None and window.mode != "recent":
+            metadata = trafilatura.extract_metadata(downloaded)
+            if page_date_is_after(getattr(metadata, "date", None), window):
+                return None
     except Exception:
         return None
 
@@ -260,7 +268,7 @@ def search_multi_source_news(
     documents: list[SourceDocument] = []
     with ThreadPoolExecutor(max_workers=8) as executor:
         futures = [
-            executor.submit(_resolve_and_extract, item, aliases)
+            executor.submit(_resolve_and_extract, item, aliases, window)
             for item in ranked_items
         ]
         for future in as_completed(futures):

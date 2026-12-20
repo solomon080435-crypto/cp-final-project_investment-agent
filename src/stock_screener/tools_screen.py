@@ -467,7 +467,7 @@ def resolve_codes(codes: str | list[str], stocks: list[dict]) -> tuple[list[str]
 def align_to_common_day(frames: dict[str, pd.DataFrame], markets: dict[str, str]) -> list[str]:
     """（合併時新增，2026-12-13）同一個市場只用「大多數股票都有的最新一天」比較。
 
-    合併後 Kamai 的工具（detect_pattern、research_news…）會自動把「單一檔」補抓到今天，
+    合併後 王鎌禕 的工具（detect_pattern、research_news…）會自動把「單一檔」補抓到今天，
     例如 2330 有 12/11、其他 149 檔只到 12/10。原本 screen() 取最新日期 12/11，會把那 149 檔當成「資料不是最新」排除。
     這裡先把「比大多數股票新」的那幾天切掉（同票數取較早的一天），落後的股票仍由 screen() 排除，規則不變。
     回傳要放進 note 的說明。

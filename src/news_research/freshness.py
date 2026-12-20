@@ -255,12 +255,25 @@ def parse_quiz_range(value: str, *, now: datetime | None = None) -> TimeWindow:
     return window_from_dates(parts[0], parts[1], "quiz", now=now)
 
 
+def is_user_document(item: Evidence | SourceDocument) -> bool:
+    """A local file the user indexed (not a news article from the web)."""
+    return item.source.startswith("file:")
+
+
 def accepts(
     query: str,
     item: Evidence | SourceDocument,
     window: TimeWindow,
 ) -> bool:
-    """Date check used by every tool. 'recent' keeps the original rule."""
+    """Date check used by every tool. 'recent' keeps the original rule.
+
+    User documents added with `news-research index` (source starts with file:) are reference material
+    such as annual reports: they do not expire after RAG_MAX_AGE_DAYS, but they are never visible before
+    their date (so quiz mode cannot see a report published after the cutoff). Undated ones are rejected.
+    """
+    if is_user_document(item):
+        published_at = _parse_published_at(item.published_at, now=window.end)
+        return published_at is not None and published_at <= window.end
     if window.mode == "recent":
         from news_research.config import max_evidence_age_days
 

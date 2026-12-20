@@ -2,6 +2,54 @@
 
 各子模組詳細紀錄：新聞分析早期歷程見 `docs/news/history.md`。
 
+## 2026-12-20 (4) — 海報加入盲測評估（劉碩文）
+
+| 項目 | 內容 |
+|---|---|
+| `poster/方案2.html` | 新增「05 盲測評估」：永遠猜漲、Agent 完整版、Agent 只用新聞、型態多數決、最佳教科書指標的 1／5／20 日命中率，以及測驗設計、結果與結論；原 05／06 改為 06／07；十大工具表加 `run_quiz`；測試數 180+；版面縮小截圖與間距以放入 A1 |
+| `poster/update_poster_numbers.py`（新增） | 從 `data/quiz_results/` 的結果檔重新計算並填入海報上的評估數字（只改 `data-k` 標記的數字） |
+
+---
+
+## 2026-12-20 (3) — 消融實驗開關、教科書價格訊號與各訊號命中率（劉碩文）
+
+| 項目 | 內容 |
+|---|---|
+| `quiz-batch --tools` | 測驗 Agent 只用指定工具（例如 `--tools research_news`＝只有新聞），結果另開檔案（`…_newsonly.csv`）；沒有指定時跟原本完全一樣 |
+| `src/technical_analysis/signals.py`（新增） | 11 個教科書價格訊號與 `price_signals` 工具；預設不掛給 Agent（`ENABLE_PRICE_SIGNALS=on` 才掛） |
+| `scripts/team/signal_baseline.py`（新增） | 每個訊號、型態、回測篩選與 Agent 各自猜 324 題的命中率、p 值、和永遠猜漲的配對比較 |
+| `docs/quiz_results_analysis.md` | 第 10 節（只有新聞的事先假設）、第 11 節（各訊號命中率） |
+| 測試 | `tests/team/test_price_signals.py`、`test_quiz_tool.py` 新增消融開關測試；全部 181 項通過 |
+
+---
+
+## 2026-12-20 (2) — 合併測驗模式的評估工作（劉碩文）
+
+### 為什麼
+- 2026-12-16 到 12-20 之間，測驗模式在另一份資料夾（李硯諶 12-16 交付的版本）上做了很多修改，同時 GitHub 上的版本做了套件更名、W15 長期記憶、網頁串流與多供應商 Embedding。這次把兩邊合在一起，以 GitHub 版為主，測驗模式的修改全部搬過來並改成新的套件名稱。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 預測格式與程式計分 | 新增 `src/quiz_mode/prediction.py`、`runner.py`：回答最後的「預測（測驗模式）」由程式讀取，讀不到請 Agent 重寫（最多 2 次）；股票不是指定的那一檔會被退回；計分只用程式指定的股票與結束日 |
+| 程式指定題目 | 新增 `assigned.py`；`stock-advisor --quiz … --stock 2330`、網頁「測驗按鈕」（`POST /api/quiz`）、`run_quiz` 工具（`src/stock_advisor/tools_quiz.py`，第 10 個工具，在子行程用全新 Agent 跑，聊天紀錄進不去） |
+| 批次正式評估 | 新增 `batch.py`（`quiz-batch` 指令）與 `scripts/team/make_quiz_questions.py`（324 題）；可分次、續跑；新聞工具出錯的題目不計分、下次重跑；連續 3 題出錯就停 |
+| 新聞向量模型分開記錄 | 批次結果檔依 `EMBED_PROVIDER` 分開（NVIDIA 沿用 `eval_2026_results.csv`，Gemini 寫到 `eval_2026_results_gemini.csv`）；向量庫本來就依模型分資料夾 |
+| 長期記憶防洩漏（改寫成 SqliteStore 版） | `memory.py` 新增 `visible_profile()`、`visible_decisions()`：測驗中只看得到截止日以前的自選股、持股、價位提醒與決策；`update_user_memory` 在測驗中拒絕寫入；`tools_risk.py` 同步 |
+| 新聞內文防洩漏 | 新增 `news_research/time_leak.py`：文章內文提到截止日之後的日期或「更新」時截斷 |
+| 數字核查收緊 | `stock_advisor/verify.py` 的 `_number_supported()`：完整數字比對、容許誤差依小數位數（保留尹康宸新增的 `sub_tools` 擷取） |
+| `news-research index` | 加入的文件會帶日期（`--date`，預設檔案修改日）與標題、公司名，原本沒有日期的文件永遠搜不到 |
+| 不用模型的對照組 | 新增 `scripts/team/backtest_baseline.py`：型態多數決、回測篩選，只用價格檔 |
+| 文件 | 新增 `docs/quiz_mode_usage.md`、`quiz_mode_and_leakage.md`、`quiz_results_analysis.md`、`poster_notes.md`、`0050_membership_notes.md`、`worklog_劉碩文.md`；更新 `README.md`、`CONTRIBUTION.md`、`src/quiz_mode/README.md`、`src/stock_advisor/README.md` |
+| 測試 | 新增 `tests/team/test_quiz_tool.py`、`tests/news/test_time_leak.py`、`test_index_command.py`、`conftest.py`（新聞測試不再真的呼叫模型），記憶測試改成 SqliteStore／InMemoryStore 版 |
+
+### 驗證
+- 全部離線測試通過（`uv run pytest`，176 項）。
+- 用 Gemini Embedding 實際跑一題：`uv run stock-advisor --quiz 20260622~20260703 --stock 2382`，新聞都在期間內、程式第一次就讀到預測（偏多／中），1、5、20 日後 +0.27%、+0.27%、−21.35%（對、對、錯）；Gemini 的向量庫存在 `data/chroma/gemini__gemini-embedding-001/`，和 NVIDIA 的分開。
+
+---
+
 ## 2026-12-20 — 多供應商 Embedding 備援切換（NVIDIA／Gemini／本機 BGE-M3）、分模型 Chroma 隔離與 Rerank 自動降級
 
 ### 為什麼
@@ -108,7 +156,7 @@
 
 ---
 
-## 2026-12-13 (3) — 各自的 README 放回自己的套件、貢獻表、給每位組員的說明（Claude）
+## 2026-12-13 (3) — 各自的 README 放回自己的套件、貢獻表、給每位組員的說明（劉碩文）
 
 ### 為什麼
 希望每個人原本的說明留在自己的套件裡；要有一份文件記錄誰做了什麼、每個檔案由誰負責（組員地位平等，「負責人」只代表誰寫的、誰最熟）；每位組員要有一份簡短的合併後注意事項。
@@ -123,7 +171,7 @@
 | `MERGE_GUIDE.md` | 「新聞組」「整合負責人」改成實際的名字；檔案樹與 README 路徑更新 |
 | 提醒 | 排程任務裡的 README 路徑更新 |
 
-## 2026-12-13 (2) — 整合 Agent 預設思考、時間統一 UTC+8、測驗模式獨立成套件（Claude）
+## 2026-12-13 (2) — 整合 Agent 預設思考、時間統一 UTC+8、測驗模式獨立成套件（劉碩文）
 
 ### 為什麼
 - 實測整合 Agent 關閉思考時，5 題有 2 題回答錯誤 → 使用者決定整合 Agent 預設開啟思考，關閉改成選項。

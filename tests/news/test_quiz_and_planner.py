@@ -103,7 +103,9 @@ class FakeStore:
         return len(sources)
 
 
-def rag_item(title, text, source, published="2026-12-12T00:00:00+00:00", score=0.8):
+def rag_item(title, text, source, published=None, score=0.8):
+    # 預設「現在」：寫死日期的話，過了 RAG_MAX_AGE_DAYS 天測試就會自己壞掉
+    published = published or datetime.now(timezone.utc).isoformat()
     return Evidence(text, title, source, published, score)
 
 
