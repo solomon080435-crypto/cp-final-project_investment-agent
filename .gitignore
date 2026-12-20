@@ -30,3 +30,7 @@ CONVERSATION_LOG.md
 # 測驗批次的執行紀錄（結果 CSV 會保留）
 data/quiz_results/*.log
 data/quiz_results/*.txt
+
+# 學號只放在本機列印版海報，不上傳
+poster/student_ids.json
+poster/*列印版*.html

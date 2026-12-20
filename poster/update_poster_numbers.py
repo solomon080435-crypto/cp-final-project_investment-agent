@@ -6,17 +6,20 @@
 
 海報裡要更新的數字都包在 <span data-k="名稱">…</span> 裡；這支程式只改這些 span 的內容，
 其他文字和版面不動。某一組還沒有結果時，會顯示「測試中」。
+本機有 poster/student_ids.json 時，會另外產生含學號的列印版（方案2_列印版.html，不上傳 GitHub）。
 """
 
 from __future__ import annotations
 
 import csv
+import json
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 POSTER = ROOT / "poster" / "方案2.html"
+PRINT_COPY = ROOT / "poster" / "方案2_列印版.html"  # 含學號，已列在 .gitignore
 RESULTS = ROOT / "data" / "quiz_results"
 HORIZONS = ("1d", "5d", "20d")
 
@@ -46,6 +49,21 @@ def rate(rows: list[dict], col: str, h: str) -> tuple[int, int]:
 
 def pct(k: int, n: int) -> str:
     return f"{k / n:.0%}" if n else "測試中"
+
+
+def write_print_copy(html: str) -> None:
+    """有 poster/student_ids.json（不上傳 GitHub）時，另存一份在組員姓名後加上學號的列印版。"""
+    ids_file = ROOT / "poster" / "student_ids.json"
+    if not ids_file.exists():
+        return
+    ids = json.loads(ids_file.read_text(encoding="utf-8"))
+    start = html.index('<div class="team-line">')
+    end = html.index("</div>", start)
+    line = html[start:end]
+    for name, sid in ids.items():
+        line = line.replace(name, f"{name} {sid}", 1)
+    PRINT_COPY.write_text(html[:start] + line + html[end:], encoding="utf-8")
+    print(f"列印版（含學號，不上傳）：{PRINT_COPY.relative_to(ROOT)}")
 
 
 def main() -> int:
@@ -98,6 +116,7 @@ def main() -> int:
             continue
         html = pattern.sub(lambda m: m.group(1) + val + m.group(3), html)
     POSTER.write_text(html, encoding="utf-8")
+    write_print_copy(html)
 
     for key in sorted(values):
         print(f"{key:12s} {values[key]}")
