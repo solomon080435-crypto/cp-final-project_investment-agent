@@ -1,6 +1,6 @@
 # `stock_advisor` — 整合版個人化投資風險審核 Agent（主系統與網頁介面）
 
-本模組是整個專案的**整合中樞與主要對外入口**。它直接複用 `technical_analysis`、`stock_screener`、`news_research` 與 `quiz_mode` 的現有能力（不重複造輪子），並在此之上補齊**跨對話長期記憶**、**個人化進場前風險審核與策略模擬**、**全工具確定性數字核查**，以及**終端機／FastAPI 網頁雙介面**，將全部 **9 大工具**整合進同一個智慧 Agent 中。
+本模組是整個專案的**整合中樞與主要對外入口**。它直接複用 `technical_analysis`、`stock_screener`、`news_research` 與 `quiz_mode` 的現有能力（不重複造輪子），並在此之上補齊**跨對話長期記憶**、**個人化進場前風險審核與策略模擬**、**全工具確定性數字核查**，以及**終端機／FastAPI 網頁雙介面**，將全部 **10 個工具**整合進同一個智慧 Agent 中。
 
 > 本系統僅提供進場前風險檢視、數據試算與資訊整理，不構成任何投資或買賣建議。
 
@@ -10,11 +10,11 @@
 
 將本資料夾內各支 Python 程式與前端網頁結合後，可實現以下完整體驗：
 
-1. **9 大工具統一調度（`agent.py`）**
+1. **10 個工具統一調度（`agent.py`）**
    - 一次掛載：
      - 來自 `technical_analysis` 與 MCP：`detect_pattern`、`backtest_pattern`、`explain_concept`、`research_news`、`show_chart`
      - 來自 `stock_screener`：`screen_stock`
-     - 本模組新增：`get_user_memory`、`update_user_memory`、`audit_investment_risk`
+     - 本模組新增：`get_user_memory`、`update_user_memory`、`audit_investment_risk`、`run_quiz`（測驗模式一題，流程在 `src/quiz_mode/`）
    - 內建跨工具協作規則：例如使用者因為某新聞／題材想買進時，會先自動查核近期新聞與實際漲跌，再將消息面熱度帶入風險審核；若風險指數偏高（≥ 55），可再自動連動條件選股尋找較溫和的替代參考標的。
 2. **跨對話持久化長期記憶（`memory.py`，對齊 W15 課堂架構）**
    - 採用 **LangGraph `SqliteStore`**（`data/memory.db`）依 5 組 namespace 儲存，搭配 LangChain 1.x **`ToolRuntime`** 與 **`@dynamic_prompt(with_memories)`**，每次呼叫 LLM 前即時重讀最新記憶注入系統提示，程式重啟後仍完整保留：
@@ -43,8 +43,9 @@
 ```text
 src/stock_advisor/
 ├── __init__.py          套件說明與入口
-├── agent.py             整合 9 大工具與系統規則（PERSONA + TEAM_RULES）、掛載 SqliteStore 與 @dynamic_prompt(with_memories)
+├── agent.py             整合 10 個工具與系統規則（PERSONA + TEAM_RULES）、掛載 SqliteStore 與 @dynamic_prompt(with_memories)
 ├── memory.py            ★ 跨對話長期記憶（SqliteStore + ToolRuntime + with_memories + 完整增刪改查與清空）
+├── tools_quiz.py        run_quiz：在子行程用全新 Agent 跑一題測驗（股票與日期由程式檢查，結果由程式計分）
 ├── tools_risk.py        ★ 個人化進場前風險審核與單筆／定期定額策略模擬（audit_investment_risk，經 ToolRuntime 讀取記憶）
 ├── verify.py            全工具確定性數字核查、新聞資料廣度與 MCP K 線圖路徑擷取
 ├── chat.py              整合版終端機互動入口（uv run stock-advisor，亦轉接 --quiz 測驗模式）

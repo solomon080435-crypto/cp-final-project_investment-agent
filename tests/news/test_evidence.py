@@ -41,6 +41,18 @@ class FakeStore:
         ]
 
 
+def single_pass(store, search=None, **kwargs):
+    """These tests describe one search pass with one source being enough.
+
+    The real pipeline (v0.2.0) wants 2 different articles and retries once with a
+    broader query (min_sufficient_evidence=2, max_reflection_rounds=1); that is
+    tested separately in test_quiz_and_planner.py and below.
+    """
+    kwargs.setdefault("min_sufficient_evidence", 1)
+    kwargs.setdefault("max_reflection_rounds", 0)
+    return EvidencePipeline(store, search, **kwargs)
+
+
 def test_uses_rag_without_calling_web_search():
     existing = [
         Evidence(
@@ -56,7 +68,7 @@ def test_uses_rag_without_calling_web_search():
     def search(_query):
         raise AssertionError("Web search must not run when RAG has relevant evidence.")
 
-    evidence, used_web, tool_calls = EvidencePipeline(store, search).collect("revenue")
+    evidence, used_web, tool_calls = single_pass(store, search).collect("revenue")
 
     assert evidence == existing
     assert used_web is False
@@ -72,7 +84,7 @@ def test_searches_and_indexes_when_rag_has_no_relevant_result():
         published_at=recent_timestamp(),
     )
     store = FakeStore()
-    pipeline = EvidencePipeline(store, lambda _query: [source])
+    pipeline = single_pass(store, lambda _query: [source])
 
     evidence, used_web, tool_calls = pipeline.collect("company revenue")
 
@@ -88,7 +100,7 @@ def test_searches_and_indexes_when_rag_has_no_relevant_result():
 
 def test_dynamic_company_alias_survives_search_filter_and_index():
     source = SourceDocument(
-        title="Quarterly outlook",
+        title="Example Microsystems quarterly outlook",  # 公司要出現在標題（relevance.is_relevant 的規則）
         text="The company faces competition and regulatory uncertainty.",
         source="https://example.test/outlook",
         published_at=recent_timestamp(),
@@ -96,7 +108,7 @@ def test_dynamic_company_alias_survives_search_filter_and_index():
     )
     store = FakeStore()
     query = "Analyze Example Microsystems investment risk"
-    pipeline = EvidencePipeline(store, lambda _query: [source])
+    pipeline = single_pass(store, lambda _query: [source])
 
     evidence, used_web, _tool_calls = pipeline.collect(query)
 
@@ -117,10 +129,11 @@ def test_pipeline_defaults_to_google_news_without_calling_legacy_sources(monkeyp
     def fail_if_legacy_search_is_called(*_args):
         raise AssertionError("The default pipeline must not call a legacy source.")
 
+    # v0.2.0 起預設來源是多源搜尋（multi_news_search，內含 Google News RSS 等），不再是單一 Google News
     monkeypatch.setattr(
         evidence_module,
-        "search_google_news_page",
-        lambda _query, _page: [source],
+        "search_multi_source_news",
+        lambda _query, _window=None: [source],
     )
     for module_name, provider_name in (
         ("news_research.web_search", "search_finnhub_company_news"),
@@ -131,12 +144,12 @@ def test_pipeline_defaults_to_google_news_without_calling_legacy_sources(monkeyp
             fail_if_legacy_search_is_called,
         )
 
-    evidence, used_web, tool_calls = EvidencePipeline(store).collect("NVDA revenue")
+    evidence, used_web, tool_calls = single_pass(store).collect("NVDA revenue")
 
     assert used_web is True
     assert evidence[0].source == source.source
     assert store.added == [source]
-    assert tool_calls[1]["name"] == "google_news_rss"
+    assert tool_calls[1]["name"] == "multi_source_news_search"
 
 
 def test_unrelated_web_results_are_not_indexed():
@@ -146,7 +159,7 @@ def test_unrelated_web_results_are_not_indexed():
         source="https://threads.net/",
     )
     store = FakeStore()
-    pipeline = EvidencePipeline(store, lambda _query: [unrelated])
+    pipeline = single_pass(store, lambda _query: [unrelated])
 
     try:
         pipeline.collect("NVDA revenue")
@@ -169,7 +182,7 @@ def test_uses_web_when_rag_match_fails_company_relevance_check():
         published_at=recent_timestamp(),
     )
     store = FakeStore(irrelevant_rag)
-    pipeline = EvidencePipeline(store, lambda _query: [relevant_source])
+    pipeline = single_pass(store, lambda _query: [relevant_source])
 
     evidence, used_web, tool_calls = pipeline.collect("NVDA revenue")
 
@@ -196,7 +209,7 @@ def test_stale_rag_evidence_falls_back_to_recent_web_source():
         published_at=recent_timestamp(),
     )
     store = FakeStore(stale_evidence)
-    pipeline = EvidencePipeline(store, lambda _query: [current_source])
+    pipeline = single_pass(store, lambda _query: [current_source])
 
     evidence, used_web, tool_calls = pipeline.collect("NVDA revenue")
 
@@ -226,7 +239,7 @@ def test_searches_later_pages_until_recent_evidence_is_found():
         page_calls.append(page)
         return [stale_source] if page == 0 else [recent_source]
 
-    pipeline = EvidencePipeline(store, search_page=search_page)
+    pipeline = single_pass(store, search_page=search_page)
     evidence, used_web, tool_calls = pipeline.collect("NVDA revenue")
 
     assert page_calls == [0, 1]
@@ -251,7 +264,7 @@ def test_stops_after_five_search_pages_without_recent_evidence():
             )
         ]
 
-    pipeline = EvidencePipeline(store, search_page=search_page)
+    pipeline = single_pass(store, search_page=search_page)
     try:
         pipeline.collect("NVDA revenue")
     except EvidenceNotFoundError as error:
@@ -278,7 +291,7 @@ def test_stops_early_when_search_pages_repeat_the_same_results():
         page_calls.append(page)
         return [duplicate]
 
-    pipeline = EvidencePipeline(store, search_page=search_page)
+    pipeline = single_pass(store, search_page=search_page)
     try:
         pipeline.collect("NVDA revenue")
     except EvidenceNotFoundError as error:
@@ -297,7 +310,7 @@ def test_undated_web_results_are_not_indexed():
         source="https://investor.nvidia.com/",
     )
     store = FakeStore()
-    pipeline = EvidencePipeline(store, lambda _query: [undated_source])
+    pipeline = single_pass(store, lambda _query: [undated_source])
 
     try:
         pipeline.collect("NVDA revenue")
@@ -317,7 +330,7 @@ def test_stale_web_results_are_not_indexed():
         published_at="2020-01-01",
     )
     store = FakeStore()
-    pipeline = EvidencePipeline(store, lambda _query: [stale_source])
+    pipeline = single_pass(store, lambda _query: [stale_source])
 
     try:
         pipeline.collect("NVDA revenue")
@@ -331,7 +344,7 @@ def test_stale_web_results_are_not_indexed():
 
 def test_langchain_index_tool_rejects_stale_sources():
     store = FakeStore()
-    pipeline = EvidencePipeline(store, lambda _query: [])
+    pipeline = single_pass(store, lambda _query: [])
     stale_source = SourceDocument(
         title="NVIDIA revenue report",
         text="NVIDIA revenue grew.",
@@ -397,7 +410,7 @@ def test_historical_query_uses_matching_old_rag_evidence():
     def search(_query):
         raise AssertionError("A matching historical RAG source should be used.")
 
-    pipeline = EvidencePipeline(store, search)
+    pipeline = single_pass(store, search)
 
     evidence, used_web, _tool_calls = pipeline.collect("NVDA revenue in 2022")
 
@@ -519,24 +532,37 @@ def test_relevance_requires_company_and_requested_risk_topic():
 
 def test_relevance_matches_dynamic_company_aliases():
     source = SourceDocument(
-        title="Quarterly outlook",
+        title="Example Microsystems quarterly outlook",
         text="The company faces competition and regulatory uncertainty.",
         source="https://example.test/outlook",
         aliases=("EXM", "Example Microsystems Inc", "Example Microsystems"),
     )
 
     assert is_relevant("Analyze Example Microsystems investment risk", source)
+    assert is_relevant("Analyze EXM investment risk", source)
     assert not is_relevant("Analyze NVIDIA investment risk", source)
+
+
+def test_relevance_ignores_aliases_stored_on_an_old_article():
+    """v0.2.0 規則：公司名稱要出現在標題；文章上存的 aliases 不算，避免舊資料造成誤判。"""
+    source = SourceDocument(
+        title="Quarterly outlook",
+        text="The company faces competition and regulatory uncertainty.",
+        source="https://example.test/outlook",
+        aliases=("EXM", "Example Microsystems Inc", "Example Microsystems"),
+    )
+
+    assert not is_relevant("Analyze Example Microsystems investment risk", source)
 
 
 def test_reports_when_web_search_finds_nothing():
     store = FakeStore()
-    pipeline = EvidencePipeline(store, lambda _query: [])
+    pipeline = single_pass(store, lambda _query: [])
 
     try:
         pipeline.collect("unknown company")
     except RuntimeError as error:
-        assert "No sufficiently relevant" in str(error)
+        assert "未找到" in str(error)
         assert error.tool_calls[-1]["name"] == "web_search_page"
     else:
         raise AssertionError("Expected missing evidence to be reported.")

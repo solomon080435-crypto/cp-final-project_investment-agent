@@ -40,20 +40,28 @@ def _to_float(token: str) -> float | None:
 
 
 def _number_supported(token: str, raw_haystack: str, haystack_nums: list[float]) -> bool:
-    norm_tok = re.sub(r"[\s,]", "", token)
-    if norm_tok in raw_haystack or norm_tok.rstrip("%") in raw_haystack:
+    """數字有沒有出現在工具回傳裡（允許四捨五入）。
+
+    2026-12-19 收緊（劉碩文）：原本用「子字串」比對、百分比容許 ±0.6，工具回傳一長，
+    幾乎任何百分比都找得到相近的數字（實測一次選股結果約 10 檔，隨機編的百分比有 59% 會通過）。
+    改成：
+    - 完整數字比對：「26.5」不會因為工具裡有「126.53」就通過；
+    - 容許誤差看回答寫到小數第幾位：寫「17.5%」容許 ±0.05、寫「18%」容許 ±0.5（就是四捨五入的範圍）。
+    仍然允許正負號不同（「回撤 17.5%」對工具的 -17.53）、比例換成百分比（0.264 → 26.4%）、元換成萬元。
+    """
+    norm_tok = re.sub(r"[\s,]", "", token).rstrip("%")
+    if re.search(rf"(?<![\d.]){re.escape(norm_tok)}(?![\d])", raw_haystack):
         return True
     val = _to_float(token)
     if val is None:
         return True
+    decimals = len(norm_tok.split(".")[1]) if "." in norm_tok else 0
+    tol = 0.5 * 10 ** -decimals + 1e-9
     is_pct = "%" in token
     for h in haystack_nums:
-        # 允許正負號差異（例如工具回 -17.53，中文寫「回撤 17.5%」）及合理四捨五入
-        candidates = (h, abs(h), h * 100.0, h / 10000.0)
-        for cand in candidates:
-            tol = 0.6 if is_pct else max(0.05, abs(cand) * 0.005)
-            if abs(abs(val) - abs(cand)) <= tol:
-                return True
+        candidates = (h, h * 100.0, h / 10000.0) if is_pct else (h, h / 10000.0)
+        if any(abs(abs(val) - abs(cand)) <= tol for cand in candidates):
+            return True
     return False
 
 

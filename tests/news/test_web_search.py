@@ -113,11 +113,17 @@ def test_search_web_page_requests_correct_result_offset(monkeypatch):
     assert params["first"] == ["21"]
 
 
-def test_search_query_translates_traditional_chinese_financial_terms():
-    assert (
-        prepare_search_query("分析NVIDIA的投資風險")
-        == "NVIDIA investment risk"
-    )
+def test_search_query_uses_the_planners_english_query(monkeypatch):
+    """中文問題翻成英文搜尋詞是規劃器（LLM）的工作；這裡只測有用到它，以及它沒給時退回原問題。"""
+    from news_research import relevance
+    from news_research.relevance import QueryProfile
+
+    monkeypatch.setattr(relevance, "extract_query_profile",
+                        lambda _q: QueryProfile(aliases=["NVDA"], english_query="NVIDIA investment risk"))
+    assert prepare_search_query("分析NVIDIA的投資風險") == "NVIDIA investment risk"
+
+    monkeypatch.setattr(relevance, "extract_query_profile", lambda _q: QueryProfile(english_query=""))
+    assert prepare_search_query("分析NVIDIA的投資風險") == "分析NVIDIA的投資風險"
 
 
 def test_finnhub_search_returns_source_dates(monkeypatch):
@@ -143,13 +149,22 @@ def test_finnhub_search_returns_source_dates(monkeypatch):
             return False
 
         def read(self, _limit):
-            return json.dumps(response_payload).encode()
+            return json.dumps(self.payload).encode()
+
+    # 內建代號表已拿掉（relevance.TICKER_COMPANIES 是空的），公司一律先用 Finnhub 的代號搜尋確認
+    symbol_payload = {"result": [{"symbol": "NVDA", "displaySymbol": "NVDA",
+                                  "description": "NVIDIA Corp", "type": "Common Stock"}]}
 
     def fake_urlopen(request, timeout):
         nonlocal request_url
-        request_url = request.full_url
         assert timeout == 15
-        return FakeResponse()
+        response = FakeResponse()
+        if urlparse(request.full_url).path.endswith("/search"):
+            response.payload = symbol_payload
+        else:
+            request_url = request.full_url
+            response.payload = response_payload
+        return response
 
     monkeypatch.setenv("FINNHUB_API_KEY", "test-key")
     monkeypatch.setattr(web_search, "urlopen", fake_urlopen)
@@ -304,8 +319,14 @@ def test_finnhub_symbol_search_reports_ambiguous_names(monkeypatch):
         raise AssertionError("Expected ambiguous company matches to be rejected.")
 
 
-def test_static_tickers_cover_tsmc_and_mediatek():
-    assert web_search._static_tickers("分析TSMC的投資風險")[0].symbol == "TSM"
-    assert web_search._static_tickers("分析MediaTek的投資風險")[0].symbol == "2454.TW"
+def test_ticker_symbols_come_from_the_planner_and_exchange_suffixes(monkeypatch):
+    """舊版有內建代號表（TSMC→TSM）；v0.2.0 改成規劃器給代號、再到證交所／Finnhub 核對。"""
+    from news_research import relevance
+    from news_research.relevance import QueryProfile
+
+    assert web_search._static_tickers("分析TSMC的投資風險") == []  # 內建表已停用
     assert ticker_symbols("9988.HK investment risk") == ["9988.HK"]
-    assert ticker_symbols("DE investment risk") == ["DE"]
+
+    monkeypatch.setattr(relevance, "extract_query_profile",
+                        lambda _q: QueryProfile(aliases=["DE", "Deere & Company", "迪爾", "AI"]))
+    assert ticker_symbols("DE investment risk") == ["DE"]  # 「AI」不是代號

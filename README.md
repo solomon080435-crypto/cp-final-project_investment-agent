@@ -3,7 +3,7 @@
 > **國立臺灣大學電機工程學系 115-1 計算機程式設計 期末專題（5 人小組）**
 > 本系統僅提供投資資訊整理、技術訊號偵測、歷史回測統計與進場前風險試算，**不構成任何投資或買賣建議**。
 
-本專案是一套整合 **9 大工具**的繁體中文智慧投資研究與風險審核系統，涵蓋 **台股上市（含 0050／0051 共 150 檔與其餘上市股自動補抓）** 及 **美股 S&P 100（101 檔）**，支援 **FastAPI 網頁介面** 與 **終端機互動模式**，並具備 **跨對話長期記憶**、**全工具確定性數字核查**、**MCP K 線繪圖** 與 **無未來資訊洩漏的歷史回測測驗模式**。
+本專案是一套整合 **10 個工具**的繁體中文智慧投資研究與風險審核系統，涵蓋 **台股上市（含 0050／0051 共 150 檔與其餘上市股自動補抓）** 及 **美股 S&P 100（101 檔）**，支援 **FastAPI 網頁介面** 與 **終端機互動模式**，並具備 **跨對話長期記憶**、**全工具確定性數字核查**、**MCP K 線繪圖** 與 **無未來資訊洩漏的歷史回測測驗模式**。
 
 ---
 
@@ -21,9 +21,9 @@
 
 ---
 
-## 二、核心功能與 9 大工具總覽
+## 二、核心功能與 10 個工具總覽
 
-整合版主系統（`stock_advisor`）將底層各模組的 9 個工具統一交由 LangChain `create_agent` 調度，並透過 `verify.py` 在每次回答後自動以程式比對所有關鍵數字是否具工具依據（防幻覺）：
+整合版主系統（`stock_advisor`）將底層各模組的 10 個工具統一交由 LangChain `create_agent` 調度，並透過 `verify.py` 在每次回答後自動以程式比對所有關鍵數字是否具工具依據（防幻覺）：
 
 | 類別 | 工具名稱 | 功能說明 | 支援市場 | 所屬模組 |
 |---|---|---|---|---|
@@ -35,6 +35,7 @@
 | **K 線圖（MCP）** | `show_chart` | 透過 FastMCP Server 繪製標記轉折點、頸線與確認／失敗價位虛線的 K 線圖（支援本機開圖與網頁內嵌） | 台股上市 | `mcp_servers/stock_chart.py` |
 | **多源新聞查核** | `research_news` | 經 TWSE／Finnhub 驗證公司身分，結合 Chroma RAG 與多源即時新聞，附實際 1／5／20 日漲跌幅與資料廣度，具防提示注入隔離 | 台股上市（獨立新聞版支援跨市場） | `technical_analysis` ＋ `news_research` |
 | **跨市場條件選股** | `screen_stock` | 以價格、漲跌幅、均線、RSI、量比、創新高／新低篩選或排行，自動對齊共同交易日並排除未還原價格異常跳動 | 台股 150 檔＋美股 S&P 100 | `stock_screener` |
+| **考自己（測驗模式）** | `run_quiz` | 使用者說「考考你」時，用全新的 Agent 在獨立子行程裡只看指定期間的資料做預測，程式讀取預測並用截止日後 1／5／20 個交易日的實際漲跌計分 | 台股上市＋美股 S&P 100 | `stock_advisor` ＋ `quiz_mode` |
 
 ### 你可以這樣問整合版 Agent
 
@@ -63,7 +64,7 @@
 ├── mcp_servers/
 │   └── stock_chart.py            FastMCP 伺服器：提供 show_chart 繪製 K 線圖工具
 ├── src/
-│   ├── stock_advisor/            ★ 整合主系統：9 工具 Agent、長期記憶、風險審核、數字核查與網頁介面
+│   ├── stock_advisor/            ★ 整合主系統：10 工具 Agent、長期記憶、風險審核、數字核查與網頁介面
 │   │   └── static/index.html       整合版前端網頁（含即時記憶面板、內嵌 K 線圖與核查燈號）
 │   ├── news_research/            多來源新聞檢索、公司驗證、Chroma RAG、引用核查與獨立新聞網頁
 │   ├── technical_analysis/       10 種技術型態偵測、歷史回測、知識庫 RAG+Rerank、K 線繪圖與新聞封裝
@@ -149,7 +150,7 @@ uv run python scripts/pattern/build_knowledge.py
 > **注意**：`index.html` 屬於前端介面，必須由 FastAPI 後端啟動後透過 `http://127.0.0.1:8000/` 存取，**直接雙擊 HTML 檔案無法執行程式**。
 
 ```bash
-# 整合版個人化投資風險審核網頁（9 大工具＋即時長期記憶側欄＋內嵌 K 線圖＋數字核查燈號）
+# 整合版個人化投資風險審核網頁（10 個工具＋測驗按鈕＋即時長期記憶側欄＋內嵌 K 線圖＋數字核查燈號）
 uv run uvicorn stock_advisor.web:app --reload
 # → 瀏覽器開啟 http://127.0.0.1:8000/
 
@@ -162,9 +163,11 @@ uv run uvicorn news_research.api:app --reload
 
 | 指令 | 功能說明 |
 |---|---|
-| `uv run stock-advisor` | **整合版主系統**：一次使用全部 9 大工具（思考模式預設開啟，加 `--no-thinking` 關閉） |
-| `uv run stock-advisor --quiz 20261020~20261030 "問題"` | **整合版測驗模式**：鎖定所有新聞、股價、回測與 K 線圖於指定期間，最後自動對答案 |
-| `uv run stock-advisor-tools` | **免 LLM 檢查工具列表**：列出整合版掛載的全部 9 個工具、來源（Python／MCP）與參數（加 `--brief` 精簡顯示） |
+| `uv run stock-advisor` | **整合版主系統**：一次使用全部 10 個工具（思考模式預設開啟，加 `--no-thinking` 關閉） |
+| `uv run stock-advisor --quiz 20261020~20261030 --stock 2330` | **整合版測驗模式（指定股票）**：股票、日期、問題都由程式決定，鎖定所有新聞、股價、回測、K 線圖與長期記憶於指定期間，程式讀取預測並計分 |
+| `uv run stock-advisor --quiz 20261020~20261030 "問題"` | **整合版測驗模式（自由提問）**：股票由 Agent 自己判斷 |
+| `uv run quiz-batch data/quiz_questions/eval_2026.csv --limit 50` | **批次測驗**：324 題正式評估，可分次、續跑；結果寫進 CSV 並印出命中率與「永遠猜漲」比較（`--summary-only` 只看摘要） |
+| `uv run stock-advisor-tools` | **免 LLM 檢查工具列表**：列出整合版掛載的全部 10 個工具、來源（Python／MCP）與參數（加 `--brief` 精簡顯示） |
 | `uv run stock-advisor-memory` | **免 LLM 查看／清空記憶**：檢視 `data/memory.db`（`SqliteStore`）內的偏好、自選股、持股、提醒與決策日誌（加 `--clear` 清空、`--json` 原始 JSON） |
 | `uv run stock-advisor-prompt` | **免 LLM 檢視動態系統提示**：檢視啟動時組裝的完整 System Prompt 與長期記憶摘要（加 `--memory-only` 只看記憶區塊、`--raw` 原始全文） |
 | `uv run news-research chat` | **獨立新聞研究（終端機）**：思考模式預設關閉，加 `--thinking` 單次開啟 |
@@ -188,13 +191,18 @@ uv run uvicorn news_research.api:app --reload
 ### 測驗模式（歷史回測與自動對答案）
 
 ```bash
+uv run stock-advisor --quiz 20261020~20261030 --stock 2330      # 指定股票（建議）
 uv run stock-advisor --quiz 20261020~20261030 "台積電最近的新聞和技術面看起來如何？之後一個月會漲嗎？"
+uv run quiz-batch data/quiz_questions/eval_2026.csv --limit 50   # 批次正式評估
 ```
 
 - **時間統一**：全系統日期以**台灣時間（UTC+8）**為準，不受作業系統時區影響；美股因收盤為台灣隔日清晨，截止日自動提前一天。
 - **防洩漏涵蓋所有工具**：新聞、台美股價、型態回測（自動停用快取即時重算）、風險審核與 MCP `show_chart` 全部鎖定在截止日（含）之前。
 - **自動對答案**：回答結束後會自動列出 Agent 提及個股在截止日後第 1、5、20 個交易日的實際收盤漲跌幅。
 - **知識截止警示**：若測驗結束日早於 `LLM_KNOWLEDGE_CUTOFF`，系統會主動提醒模型可能已於訓練資料中見過結果。
+- **程式計分**：回答最後的「預測（測驗模式）」段落由程式讀取（讀不到會請 Agent 重寫），計分只用程式指定的股票與結束日；長期記憶在測驗中不能寫入、只看得到截止日以前的資料。
+- **四種入口**：終端機 `--stock`、網頁「測驗按鈕」、聊天中說「考考你」（`run_quiz` 工具）、批次 `quiz-batch`。詳見 [`docs/quiz_mode_usage.md`](docs/quiz_mode_usage.md)、[`docs/quiz_mode_and_leakage.md`](docs/quiz_mode_and_leakage.md)，評估結果見 [`docs/quiz_results_analysis.md`](docs/quiz_results_analysis.md)。
+- **不同新聞向量模型分開記錄**：切換 `EMBED_PROVIDER` 等於換一個版本的 Agent，批次結果自動寫到不同檔案（例如 `eval_2026_results_gemini.csv`）。
 
 ---
 

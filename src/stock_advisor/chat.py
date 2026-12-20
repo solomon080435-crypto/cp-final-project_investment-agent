@@ -1,7 +1,7 @@
 """整合 Agent 的終端機聊天。執行：uv run stock-advisor        （思考模式預設開啟；加 --no-thinking 關閉，較快但較容易填錯工具參數）
 測驗模式：uv run stock-advisor --quiz 20260917~20260929 "問題"   （見 src/quiz_mode/）
 
-自動重試與「沒產生回答時再問一次」沿用 src/technical_analysis/chat.py（Kamai）的 ask()、text_of()。
+自動重試與「沒產生回答時再問一次」沿用 src/technical_analysis/chat.py（王鎌禕）的 ask()、text_of()。
 """
 
 import argparse
@@ -77,15 +77,18 @@ def main() -> None:
                        help="關閉思考模式：快 2～5 倍，但實測較容易填錯工具參數")
     parser.add_argument("--quiz", metavar="YYYYMMDD~YYYYMMDD",
                         help="測驗模式：只看這段期間的新聞與截止日以前的股價，最後自動對答案（程式在 src/quiz_mode/）")
-    parser.add_argument("question", nargs="?", help="測驗模式要問的問題")
+    parser.add_argument("--stock", help="測驗模式指定股票（代號或名稱）：問題可省略，計分只用這一檔")
+    parser.add_argument("question", nargs="?", help="測驗模式要問的問題（有 --stock 時可省略）")
     args = parser.parse_args()
+    if args.stock and not args.quiz:
+        parser.error("--stock 要和 --quiz 一起用，例如：stock-advisor --quiz 20261020~20261030 --stock 2330")
     if args.quiz:
-        if not args.question:
-            parser.error('測驗模式要加問題，例如：stock-advisor --quiz 20260917~20260929 "台積電會漲嗎？"')
+        if not args.question and not args.stock:
+            parser.error("測驗模式要加 --stock 或問題，例如：stock-advisor --quiz 20261020~20261030 --stock 2330")
         from quiz_mode.cli import run
 
         try:
-            run(args.quiz, args.question, args.thinking)
+            run(args.quiz, args.question, args.thinking, args.stock)
         except ValueError as error:
             parser.error(str(error))
         return

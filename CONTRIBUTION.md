@@ -7,7 +7,7 @@
 | **尹康宸** | 新聞本地 RAG 與檢索流程（RAG 優先 → 不足上網＋多源實測選型）、跨對話長期記憶系統（對齊 W15 `SqliteStore` 課堂架構） | `src/news_research/`、`src/stock_advisor/memory.py` | [src/news_research/README.md](src/news_research/README.md)、[src/stock_advisor/README.md](src/stock_advisor/README.md) |
 | **王鎌禕** | 技術型態、歷史回測、知識庫 RAG＋Rerank、MCP K 線圖、`research_news` 封裝 | `src/technical_analysis/`、`mcp_servers/` | [src/technical_analysis/README.md](src/technical_analysis/README.md) |
 | **張沐衡** | 跨市場條件選股、台美股股價資料庫（台股 150＋美股 101） | `src/stock_screener/`、`scripts/screener/` | [src/stock_screener/README.md](src/stock_screener/README.md) |
-| **劉碩文** | 新聞研究最終版上網檢索與公司名／引用核查、專案整併、主 Agent 架構、歷史回測測驗模式 | `src/news_research/`、`src/quiz_mode/`、`src/stock_advisor/` | [src/quiz_mode/README.md](src/quiz_mode/README.md) |
+| **劉碩文** | 新聞研究最終版上網檢索與公司名／引用核查、專案整併、主 Agent 架構、歷史回測測驗模式（防資訊洩漏、程式計分、批次正式評估與結果分析） | `src/news_research/`、`src/quiz_mode/`、`src/stock_advisor/` | [src/quiz_mode/README.md](src/quiz_mode/README.md) |
 | **李硯諶** | 個人化進場前風險審核與策略模擬、全工具確定性數字核查、整合版網頁介面、記憶初版、跨套件修補與專案重構 | `src/stock_advisor/`、`tests/team/` | [src/stock_advisor/README.md](src/stock_advisor/README.md) |
 
 ---
@@ -48,6 +48,11 @@
 - **跨模組整合與測驗模式**：
   - 整合三大子系統共用套件設定與 `data/prices/`，解決撞名、重複資料、單股提前更新排擠問題與系統提示衝突
   - 統一全系統時間為台灣時間（UTC+8），並將測驗模式獨立為 `src/quiz_mode/`（跨套件截止日鎖定＋自動對答案）
+- **測驗模式的評估與防洩漏（`src/quiz_mode/`、`docs/quiz_*.md`）**：
+  - 固定預測格式由程式讀取與計分（`prediction.py`、`runner.py`），股票與日期由程式指定、聊天模型不能改（`assigned.py`；終端機 `--stock`、網頁測驗按鈕、`run_quiz` 工具）
+  - 補上剩下的洩漏：長期記憶在測驗中不能寫入、只看得到截止日以前的資料；新聞內文提到截止日之後的內容會被截斷（`news_research/time_leak.py`）
+  - 批次正式評估 `quiz-batch`（324 題、可續跑、新聞工具出錯不計分、連續失敗自動停）與結果分析（和「永遠猜漲」、動能、型態、回測篩選等不用模型的對照組比較，`scripts/team/backtest_baseline.py`）
+  - 收緊數字核查（`stock_advisor/verify.py`）、修正 `news-research index` 加入的文件永遠找不到的問題、更新過時的新聞測試
 
 ### 李硯諶：個人化風險審核、數字核查、整合網頁介面與系統重構
 - **個人化進場前風險審核與策略模擬（`src/stock_advisor/tools_risk.py`）**：實作 `audit_investment_risk`（支援台美股與測驗模式），依持有週期動態配置權重算出 0～100 總風險指數，計算加碼新均價與損益兩平價（`breakeven_explanation`）、單一持股集中度、歷史決策覆盤，以及單筆 vs. 分批定期定額（DCA）歷史回撤比較

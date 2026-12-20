@@ -11,8 +11,11 @@ from technical_analysis import data as pattern_data
 
 TAIWAN = timezone(timedelta(hours=8))  # 專案的標準時間
 
-# show_chart 已透過 STOCKAGENT_PRICE_CUTOFF 環境變數支援測驗模式截止日
-QUIZ_EXCLUDED_TOOLS: set[str] = set()
+# show_chart 已透過 STOCKAGENT_PRICE_CUTOFF 環境變數支援測驗模式截止日（李硯諶）。
+# update_user_memory 不能用：測驗是假設的情境，不能把假的決定寫進使用者真正的長期記憶。
+# （memory.py 在測驗模式也會拒絕寫入，並且只讀得到截止日以前的決策紀錄。）
+# run_quiz 不能用：測驗裡不能再開測驗。
+QUIZ_EXCLUDED_TOOLS: set[str] = {"update_user_memory", "run_quiz"}
 
 
 def parse_range(text: str) -> TimeWindow:

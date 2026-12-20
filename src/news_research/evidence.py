@@ -1,13 +1,14 @@
 import json
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from news_research.freshness import TimeWindow, default_window
 from news_research.models import Evidence, SourceDocument
 from news_research.multi_news_search import search_multi_source_news
 from news_research.rag import RAGStore
 from news_research.relevance import extract_query_profile, get_query_aliases, topic_score
+from news_research.time_leak import is_past_window, trim_later_text
 from news_research.tool import (
     create_evidence_tools,
     rag_result_from_tool,
@@ -166,7 +167,7 @@ class EvidencePipeline:
         ]
         # 若本地 RAG 已有足夠且切題的證據，直接回傳不聯網
         if rag_enough:
-            return self._rank(query, existing), False, tool_calls
+            return self._rank(query, self._without_later_text(existing, window)), False, tool_calls
 
         # 先將本地已有的少量合格證據納入候選池（後續可與聯網結果合併補強）
         collected_docs_by_identity: dict[str, SourceDocument] = {}
@@ -312,12 +313,22 @@ class EvidencePipeline:
                     )
                 )
 
+        merged_evidence = self._without_later_text(merged_evidence, window)
         if not merged_evidence:
             raise EvidenceNotFoundError(
                 "The web search returned no usable source text.",
                 tool_calls,
             )
         return self._rank(query, merged_evidence), bool(current_online), tool_calls
+
+    @staticmethod
+    def _without_later_text(evidence: list[Evidence], window: TimeWindow) -> list[Evidence]:
+        """Past period (quiz mode): cut each article before any update or date after the period (time_leak.py).
+        Only what the model reads is cut; the saved copy keeps the full text for normal searches."""
+        if not is_past_window(window):
+            return evidence
+        trimmed = [replace(item, text=trim_later_text(item.text, window)) for item in evidence]
+        return [item for item in trimmed if item.text.strip()]
 
     @staticmethod
     def _rank(query: str, evidence: list[Evidence]) -> list[Evidence]:

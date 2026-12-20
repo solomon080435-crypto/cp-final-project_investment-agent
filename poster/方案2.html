@@ -117,7 +117,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 4.5mm;
+      gap: 2.8mm;
       overflow: hidden;
       position: relative;
     }
@@ -138,7 +138,7 @@
       background: linear-gradient(125deg, #0b132b 0%, #172e54 55%, #1d4ed8 100%);
       color: #ffffff;
       border-radius: 6.5mm;
-      padding: 6.5mm 12mm;
+      padding: 3mm 12mm;
       position: relative;
       overflow: hidden;
       flex: 0 0 auto;
@@ -169,11 +169,11 @@
       font-size: 18pt;
       font-weight: 700;
       letter-spacing: 0.4px;
-      margin-bottom: 3mm;
+      margin-bottom: 1.6mm;
     }
     .poster-title {
       margin: 0 0 2.4mm;
-      font-size: 58pt;
+      font-size: 50pt;
       font-weight: 900;
       line-height: 1.08;
       letter-spacing: -0.4px;
@@ -183,7 +183,7 @@
       color: #7dd3fc;
     }
     .poster-subtitle {
-      margin: 0 0 3mm;
+      margin: 0 0 1.8mm;
       font-size: 22pt;
       font-weight: 500;
       color: #e2e8f0;
@@ -290,7 +290,7 @@
     /* ===== ROW GRIDS ===== */
     .row-top {
       display: grid;
-      grid-template-columns: 43% 57%;
+      grid-template-columns: 42% 58%;
       gap: 6.5mm;
       align-items: stretch;
     }
@@ -459,7 +459,7 @@
       border-radius: 2.8mm;
       padding: 1.2mm;
       box-shadow: 0 1.2mm 3.5mm rgba(15,23,42,0.08);
-      height: 70mm;
+      height: 39mm;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -547,7 +547,7 @@
 
     /* ===== BLOCK 06: 團隊分工表 ===== */
     table.poster-table.team-table {
-      font-size: 16pt;
+      font-size: 13.8pt;
       flex: 1 1 auto;
     }
     table.poster-table.team-table th {
@@ -579,6 +579,83 @@
     .contrib-list li:last-child {
       margin-bottom: 0;
     }
+
+    /* ===== BLOCK 05: 盲測評估 ===== */
+    .eval-grid {
+      display: grid;
+      grid-template-columns: 54% 46%;
+      gap: 5.5mm;
+      align-items: stretch;
+    }
+    table.poster-table.eval-table td.num {
+      text-align: center;
+      font-family: "Inter", sans-serif;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    table.poster-table.eval-table th.num { text-align: center; }
+    table.poster-table.eval-table tr.base td { background: #eff6ff !important; color: var(--navy-900); font-weight: 700; }
+    table.poster-table.eval-table tr.agent td { background: #ecfdf5 !important; color: var(--slate-900); }
+    .eval-note {
+      font-size: 13pt;
+      line-height: 1.3;
+      color: var(--slate-600);
+      margin-top: 1.6mm;
+    }
+    .eval-points {
+      display: flex;
+      flex-direction: column;
+      gap: 2.4mm;
+    }
+    .eval-point {
+      background: var(--slate-50);
+      border: 0.45mm solid var(--slate-200);
+      border-left: 1.6mm solid var(--blue-600);
+      border-radius: 2.6mm;
+      padding: 1.8mm 3mm;
+      font-size: 14.6pt;
+      line-height: 1.32;
+      color: var(--slate-700);
+    }
+    .eval-point.green { border-left-color: var(--emerald-600); }
+    .eval-point.amber { border-left-color: var(--amber-700); }
+    .eval-point h4 { margin: 0 0 0.6mm; font-size: 16pt; color: var(--navy-900); }
+
+    /* 版面調整：工具表、思考模式表、盲測表稍微緊湊 */
+    table.poster-table.tools-table { font-size: 14.8pt; }
+    table.poster-table.tools-table th { padding: 1.4mm 2.6mm; font-size: 15pt; }
+    table.poster-table.tools-table td { padding: 0.85mm 2.6mm; line-height: 1.24; }
+    table.poster-table.compact, table.poster-table.compact th { font-size: 14pt; }
+    table.poster-table.eval-table { font-size: 14.8pt; }
+    table.poster-table.eval-table th { padding: 1.3mm 2.4mm; font-size: 14.8pt; }
+    table.poster-table.eval-table td { padding: 1.1mm 2.4mm; }
+    .eval-point { font-size: 14pt; padding: 1.5mm 2.8mm; line-height: 1.28; }
+    .eval-point h4 { font-size: 15pt; }
+
+    /* 演示卡片：左邊標題與說明，右邊放大截圖（截圖跨整張卡片高度） */
+    .case-block {
+      display: grid;
+      grid-template-columns: 50% 1fr;
+      grid-template-rows: auto 1fr;
+      grid-template-areas: "head shot" "call shot";
+      min-height: 0;
+      column-gap: 3.5mm;
+      row-gap: 2mm;
+    }
+    .case-header { grid-area: head; flex-direction: column; align-items: flex-start; justify-content: flex-start; row-gap: 1.2mm; }
+    .case-header .case-pill { order: -1; }
+    .case-layout { display: contents; }
+    .case-layout .shot-frame { grid-area: shot; height: auto; min-height: 0; align-self: stretch; position: relative; }
+    .case-layout .shot-frame img { position: absolute; inset: 1.2mm; width: calc(100% - 2.4mm); height: calc(100% - 2.4mm); }
+    .case-layout .callouts { grid-area: call; align-self: start; }
+
+    /* 第 01 節：八個痛點，2 欄 × 4 列；⑤～⑧ 是 AI 助理常見問題 */
+    .trap-grid { gap: 2.4mm; }
+    .trap-item { padding: 2.2mm 3mm; gap: 0.8mm; }
+    .trap-item h4 { font-size: 15.6pt; }
+    .trap-item p { font-size: 14pt; line-height: 1.28; }
+    .trap-item.ai { border-top-color: var(--amber-700); }
+    .trap-item.ai .trap-icon, .trap-item.ai h4 { color: var(--amber-700); }
 
     /* ===== FOOTER DISCLAIMER ===== */
     .disclaimer {
@@ -708,10 +785,46 @@
                 </div>
                 <p>網傳「W 底會漲」，但回測台股 0050 發現多數型態不穩定（W 底訓練／驗證期超額報酬 <strong style="color:#be123c;">-2.39%</strong> 與 <strong style="color:#be123c;">+8.39%</strong>）。</p>
               </div>
+              <div class="trap-item ai">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="7" /><path d="M21 21l-4.5-4.5M8 11h6" />
+                  </svg>
+                  <h4>⑤ AI 會認錯公司</h4>
+                </div>
+                <p>實測模型把「緯穎」當成群創，給的代號還屬於寧德時代；查到的就是別家公司的新聞。</p>
+              </div>
+              <div class="trap-item ai">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 7h16M4 12h10M4 17h7" /><path d="M17 15l4 4M21 15l-4 4" />
+                  </svg>
+                  <h4>⑥ AI 會自己編數字</h4>
+                </div>
+                <p>聊天機器人常心算或捏造漲幅、價格，回答看起來很專業，使用者卻無從查證出處。</p>
+              </div>
+              <div class="trap-item ai">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+                  </svg>
+                  <h4>⑦ 建議不看個人狀況</h4>
+                </div>
+                <p>持股已集中、保守屬性或曾在此虧損，同一筆買進的風險完全不同；一般 AI 換個對話就忘記。</p>
+              </div>
+              <div class="trap-item ai">
+                <div class="trap-head">
+                  <svg class="trap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4" />
+                  </svg>
+                  <h4>⑧「AI 會預測股價」無從驗證</h4>
+                </div>
+                <p>模型記得過去的行情，用歷史題目考它等於偷看答案；需要鎖住日期的公平測驗。</p>
+              </div>
             </div>
 
             <div class="solution-bar">
-              <strong>核心差異：</strong>現有 App 只給圖，不會解釋，也不會告訴你準不準。
+              <strong>核心差異：</strong>查證出處、結合個人狀況，並用公平測驗檢驗自己準不準。
             </div>
           </section>
 
@@ -758,7 +871,7 @@
                 <rect x="14" y="92" width="632" height="72" rx="12" fill="#0f172a" stroke="#1e3a5f" stroke-width="2.2"/>
                 <text x="330" y="118" text-anchor="middle" fill="#ffffff" font-size="19.5" font-weight="900">LangChain 1.x Agent（NVIDIA Nemotron 30B 推理模型）</text>
                 <text x="330" y="139" text-anchor="middle" fill="#7dd3fc" font-size="13.8" font-family="JetBrains Mono, monospace">create_agent · @dynamic_prompt(with_memories) · ToolRuntime · InMemorySaver</text>
-                <text x="330" y="157" text-anchor="middle" fill="#cbd5e1" font-size="14">每次呼叫 LLM 前即時重讀最新長期記憶，動態調度 9 個工具串聯</text>
+                <text x="330" y="157" text-anchor="middle" fill="#cbd5e1" font-size="14">每次呼叫 LLM 前即時重讀最新長期記憶，動態調度 10 個工具串聯</text>
 
                 <!-- 箭頭：Agent -> 數字核查 -> 使用者 -->
                 <line x1="646" y1="128" x2="676" y2="128" stroke="#059669" stroke-width="2.4" marker-end="url(#arrow-green)"/>
@@ -771,7 +884,7 @@
                 <polyline points="560,164 560,182 868,182 868,198" fill="none" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
 
                 <!-- 3. 9 個工具（4 色分類圓角卡片） -->
-                <text x="16" y="191" fill="#1e3a5f" font-size="15.5" font-weight="800">9 個工具（四大核心技術子系統）</text>
+                <text x="16" y="191" fill="#1e3a5f" font-size="15.5" font-weight="800">10 個工具（四大子系統＋run_quiz 測驗模式，見 05）</text>
 
                 <!-- Group A: 技術・選股・風控 -->
                 <rect x="14" y="200" width="236" height="140" rx="10" fill="#ffffff" stroke="#1d4ed8" stroke-width="2"/>
@@ -828,14 +941,14 @@
           </section>
         </div>
 
-        <!-- ==================== ROW 2: BLOCK 03 九大工具與課程對應 ==================== -->
+        <!-- ==================== ROW 2: BLOCK 03 十大工具與課程對應 ==================== -->
         <section class="card">
           <div class="sec-head">
             <span class="sec-num blue">03</span>
-            <h2 class="sec-title">九大工具總覽與課堂技術對應（W11–W15）</h2>
+            <h2 class="sec-title">十大工具總覽與課堂技術對應（W11–W15）</h2>
           </div>
 
-          <table class="poster-table">
+          <table class="poster-table tools-table">
             <thead>
               <tr>
                 <th style="width: 21%;">工具名稱</th>
@@ -892,6 +1005,12 @@
                 <td>基於 LangGraph <code>SqliteStore</code>（<code>data/memory.db</code>）與 <code>ToolRuntime</code> 讀寫、更新與刪除 5 類記憶，由 <code>@dynamic_prompt</code> 每輪即時刷新。</td>
                 <td class="col-market">全市場持久化</td>
                 <td class="hi-cell">W15 長期記憶全流程</td>
+              </tr>
+              <tr>
+                <td><code>run_quiz</code></td>
+                <td>指定股票與結束日，在全新的獨立 Agent 中以截止日前的資料作答；預測欄位由程式解析，並自動對照後 1/5/20 日實際漲跌計分。</td>
+                <td class="col-market">台股（0050 題庫）</td>
+                <td class="hi-cell">W13 工具＋W11 防護</td>
               </tr>
             </tbody>
           </table>
@@ -975,12 +1094,57 @@
           </div>
         </section>
 
-        <!-- ==================== ROW 4: BLOCK 05 & BLOCK 06 ==================== -->
+        <!-- ==================== ROW 4: BLOCK 05 盲測評估 ==================== -->
+        <section class="card">
+          <div class="sec-head">
+            <span class="sec-num blue">05</span>
+            <h2 class="sec-title">盲測評估：Agent 真的看得出漲跌嗎？（測驗模式 324 題）</h2>
+          </div>
+          <div class="eval-grid">
+            <div>
+              <table class="poster-table eval-table">
+                <thead>
+                  <tr>
+                    <th style="width: 46%;">預測方式（方向命中率）</th>
+                    <th class="num" style="width: 12%;">題數</th>
+                    <th class="num" style="width: 14%;">1 日後</th>
+                    <th class="num" style="width: 14%;">5 日後</th>
+                    <th class="num" style="width: 14%;">20 日後</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="base"><td>基準：永遠猜漲</td><td class="num"><span data-k="up_n">324／324</span></td><td class="num"><span data-k="up_1d">54%</span></td><td class="num"><span data-k="up_5d">57%</span></td><td class="num"><span data-k="up_20d">57%</span></td></tr>
+                  <tr class="agent"><td><strong>Agent 完整版</strong>（全部工具）</td><td class="num"><span data-k="gem_n">214／259</span></td><td class="num"><span data-k="gem_1d">48%</span></td><td class="num"><span data-k="gem_5d">50%</span></td><td class="num"><span data-k="gem_20d">55%</span></td></tr>
+                  <tr class="agent"><td><strong>Agent 只用新聞</strong>（拿掉技術工具）</td><td class="num"><span data-k="news_n">測試中</span></td><td class="num"><span data-k="news_1d">測試中</span></td><td class="num"><span data-k="news_5d">測試中</span></td><td class="num"><span data-k="news_20d">測試中</span></td></tr>
+                  <tr><td>型態多數決（不用 LLM）</td><td class="num"><span data-k="pat_n">253／324</span></td><td class="num"><span data-k="pat_1d">50%</span></td><td class="num"><span data-k="pat_5d">52%</span></td><td class="num"><span data-k="pat_20d">51%</span></td></tr>
+                  <tr><td>教科書指標最佳：20 日乖離反轉</td><td class="num"><span data-k="bias_n">76／324</span></td><td class="num"><span data-k="bias_1d">54%</span></td><td class="num"><span data-k="bias_5d">58%</span></td><td class="num"><span data-k="bias_20d">57%</span></td></tr>
+                </tbody>
+              </table>
+              <div class="eval-note">0050 中 12 檔 × 27 個結束日（2026/5/8–11/6）；題數＝給出方向／已測題數，沒給方向（Agent「無法判斷」或指標沒有訊號）的題目不計分。Agent 答過的同一批題目上，永遠猜漲為 <span data-k="gemup_1d">53%</span>／<span data-k="gemup_5d">54%</span>／<span data-k="gemup_20d">55%</span>；各組與基準的差距皆未達統計顯著。另測 11 種教科書技術指標，20 日皆未顯著勝過基準。</div>
+            </div>
+            <div class="eval-points">
+              <div class="eval-point">
+                <h4>防未來洩漏的測驗設計</h4>
+                股價、新聞（含內文日期）與記憶全部截在結束日；股票與日期由程式指定、不讓 LLM 改；預測欄位由程式解析並自動計分。結束日都晚於模型知識截止日，模型無法「記得」答案。
+              </div>
+              <div class="eval-point amber">
+                <h4>結果：沒有贏過「永遠猜漲」</h4>
+                1／5／20 日都沒有明顯優於基準。Agent 有 <span data-k="trend">80%</span> 的預測順著前 20 日趨勢，而這段期間短線常見拉回。型態與技術指標單獨使用也一樣。
+              </div>
+              <div class="eval-point green">
+                <h4>結論：價值在「可驗證」</h4>
+                短期漲跌本來就接近隨機（效率市場）。本系統的貢獻是有出處的研究與風險審核流程（<span data-k="num_checked">3,777</span> 個數字中 <span data-k="num_rate">99.5%</span> 找得到工具出處），以及能公平檢驗新工具的測驗台。
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== ROW 4: BLOCK 06 & BLOCK 07 ==================== -->
         <div class="row-bottom">
           <!-- BLOCK 05 -->
           <section class="card">
             <div class="sec-head">
-              <span class="sec-num green">05</span>
+              <span class="sec-num green">06</span>
               <h2 class="sec-title">防幻覺護欄與工程實證</h2>
             </div>
 
@@ -1030,14 +1194,14 @@
             </table>
 
             <div class="cli-box">
-              <strong>離線檢查與自動化測試：</strong>提供 <code>stock-advisor-tools</code>／<code>-memory</code>／<code>-prompt</code> 免 LLM 檢查指令，搭配 <strong>59+</strong> 項離線自動化測試全數通過。
+              <strong>離線檢查與自動化測試：</strong>提供 <code>stock-advisor-tools</code>／<code>-memory</code>／<code>-prompt</code> 免 LLM 檢查指令，搭配 <strong>180+</strong> 項離線自動化測試全數通過。
             </div>
           </section>
 
           <!-- BLOCK 06 -->
           <section class="card">
             <div class="sec-head">
-              <span class="sec-num">06</span>
+              <span class="sec-num">07</span>
               <h2 class="sec-title">團隊分工表</h2>
             </div>
 
@@ -1086,7 +1250,7 @@
                   <td>
                     <ul class="contrib-list">
                       <li>強化最終版多源上網檢索、TWSE/Finnhub 官方公司驗身、五段式引用核查與思考模式實測。</li>
-                      <li>主導跨模組初期整併、統一台灣時間（UTC+8）與 <code>quiz_mode</code> 無未來洩漏回測測驗。</li>
+                      <li>主導跨模組整併、統一台灣時間（UTC+8），設計 <code>quiz_mode</code> 防未來洩漏測驗與 324 題批次盲測、技術訊號基準比較。</li>
                     </ul>
                   </td>
                 </tr>

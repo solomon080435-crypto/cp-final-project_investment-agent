@@ -1,6 +1,6 @@
 # Change history
 
-## 2026-12-13 — Thinking mode off by default, with a per-request switch (Claude)
+## 2026-12-13 — Thinking mode off by default, with a per-request switch (劉碩文)
 
 ### Why
 - The benchmark (`docs/thinking_benchmark.md`) showed thinking off was 2–14× faster with no measured
@@ -24,7 +24,7 @@
 ### Verification
 - Offline tests: `test_quiz_and_planner.py`, `test_prompting.py`, `test_agent.py`: 28 passed. Chat endpoint tests in `test_evidence.py`: 3 passed.
 
-## 2026-12-12 (2) — v0.2.0: grounded company check, topic-aware search, quiz mode, citation check (Claude)
+## 2026-12-12 (2) — v0.2.0: grounded company check, topic-aware search, quiz mode, citation check (劉碩文)
 
 ### Why
 - **The strict company rule did not stop wrong-company evidence. It stopped right-company evidence.**
@@ -88,7 +88,7 @@
 - Follow-up fixes from the benchmark: the citation check handles Unicode hyphens and counts
   single-source claims in code, because the model never wrote the「（單一來源）」 flag by itself.
 
-## 2026-12-12 (1) — Token-limit fix and structured answer format (Claude)
+## 2026-12-12 (1) — Token-limit fix and structured answer format (劉碩文)
 
 ### Why
 1. **Blank answers.** The default model (`nemotron-3-nano-omni-30b-a3b-reasoning`) counts its hidden
@@ -115,7 +115,6 @@
 | `src/investment_agent/cli.py` | Prints the coverage rating and the numbered sources after each answer. |
 | `tests/test_prompting.py` | **New.** 6 tests: coverage counting, prompt structure, the stream fallback when thinking uses the whole budget, no fallback when an answer exists, and the `analyze()` fallback. |
 | `.env.example` | Documents the three new settings. |
-| `../../.claude/launch.json` (session folder) | Launch config so Claude's browser preview can start the server. Not part of the project; safe to delete. |
 
 ### Verification
 - `pytest`: 40 passed, 15 failed. **All 15 failures already existed before these changes** (21 failed

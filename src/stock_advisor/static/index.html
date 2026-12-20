@@ -67,6 +67,9 @@
     button { background: #1d4ed8; color: #fff; border: 0; padding: .5rem 1.1rem; border-radius: 6px; cursor: pointer; font-weight: 600; }
     button.secondary { background: #e2e8f0; color: #334155; }
     button:disabled { opacity: .6; cursor: wait; }
+    .quiz-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: .85rem; margin-bottom: .75rem; flex-shrink: 0; font-size: .85rem; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+    .quiz-box input[type=text] { width: 7rem; padding: .3rem .4rem; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .ok-mark { color: #166534; font-weight: 700; } .bad-mark { color: #b91c1c; font-weight: 700; }
     #status { flex: 0 0 auto; font-size: .85rem; color: #475569; min-height: 1.2rem; margin: .35rem 0; }
     @media (max-width: 820px) { body { grid-template-columns: 1fr; height: auto; overflow: visible; } aside, main { height: auto; overflow: visible; } aside { border-right: 0; border-bottom: 1px solid #e2e8f0; } }
   </style>
@@ -90,9 +93,17 @@
     <div class="topbar">
       <div>
         <h1>StockAgent — 個人化投資風險審核 Agent</h1>
-        <p class="sub" style="margin:0;">整合 9 個工具：技術型態、歷史回測、跨市場選股、多源新聞、K 線 MCP、長期記憶與風險審核</p>
+        <p class="sub" style="margin:0;">整合 10 個工具：技術型態、歷史回測、跨市場選股、多源新聞、K 線 MCP、長期記憶與風險審核</p>
       </div>
       <button type="button" class="secondary" id="reset-btn">開新對話</button>
+    </div>
+
+    <div class="quiz-box">
+      <strong>測驗按鈕</strong>
+      <label>股票 <input type="text" id="qb-stock" placeholder="2330"></label>
+      <label><input type="date" id="qb-start"> ～ <input type="date" id="qb-end"></label>
+      <button type="button" id="qb-run">開始測驗</button>
+      <span class="sub" style="margin:0;">股票與日期直接交給程式（不經過聊天模型），全新的 Agent 只看得到結束日以前的資料，程式對答案；約 1～5 分鐘。</span>
     </div>
 
     <div id="chat"></div>
@@ -301,6 +312,56 @@
         body: div.querySelector(".bot-body"),
       };
     }
+
+    function appendQuiz(d) {
+      const div = document.createElement("div");
+      div.className = "msg bot";
+      const p = d.prediction;
+      const mark = c => c === true ? '<span class="ok-mark">✓ 對</span>' : c === false ? '<span class="bad-mark">✗ 錯</span>' : "— 不計分";
+      let html = `<h3>測驗結果：${esc(d.stock.name)}（${esc(d.stock.code)}），只用 ${esc(d.period.start)} ～ ${esc(d.period.end)} 的資料</h3>`;
+      (d.warnings || []).forEach(w => { html += `<p><span class="badge warn">注意</span>${esc(w)}</p>`; });
+      html += p
+        ? `<p><strong>程式讀到的預測：</strong>方向 ${esc(p.direction)}｜信心 ${esc(p.confidence)}<br>依據：${esc(p.reason)}</p>`
+        : `<p><span class="badge warn">讀不到預測</span>${esc((d.format_errors || []).slice(-1).join(""))}</p>`;
+      if (d.score && d.score.results.length) {
+        html += "<table><tr><th>結束日之後</th><th>實際漲跌</th><th>方向對不對</th></tr>" +
+          d.score.results.map(r => `<tr><td>${r.days} 個交易日</td><td>${r.change_pct > 0 ? "+" : ""}${r.change_pct}%</td><td>${mark(r.correct)}</td></tr>`).join("") +
+          "</table><p class=\"sub\">一題的對錯不代表準確率；準確率請看批次測驗（quiz-batch）。</p>";
+      } else {
+        html += "<p>結束日之後還沒有股價資料，無法計分。</p>";
+      }
+      html += `<details class="tools"><summary>測驗 Agent 的完整回答與工具（點擊展開）</summary>${renderMd(d.answer || "")}<ul>` +
+        (d.tool_calls || []).map(c => `<li>${esc(c.name)}(${esc(JSON.stringify(c.args))})</li>`).join("") + "</ul></details>";
+      div.innerHTML = html;
+      chat.appendChild(div);
+      div.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+
+    document.getElementById("qb-run").onclick = async () => {
+      const stock = document.getElementById("qb-stock").value.trim();
+      const start = document.getElementById("qb-start").value;
+      const end = document.getElementById("qb-end").value;
+      if (!stock || !start || !end) { statusEl.textContent = "測驗按鈕：請填股票、開始日與結束日。"; return; }
+      const btn = document.getElementById("qb-run");
+      btn.disabled = sendBtn.disabled = true;
+      appendUser(`【測驗】${stock}　${start} ～ ${end}`);
+      statusEl.textContent = "測驗中：全新的 Agent 正在用過去的資料預測（約 1～5 分鐘）…";
+      try {
+        const res = await fetch("/api/quiz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stock, start, end, thinking: document.getElementById("thinking").checked }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+        appendQuiz(data);
+        statusEl.textContent = "測驗完成。";
+      } catch (err) {
+        statusEl.textContent = "測驗失敗：" + err.message;
+      } finally {
+        btn.disabled = sendBtn.disabled = false;
+      }
+    };
 
     document.getElementById("reset-btn").onclick = () => {
       threadId = "web-" + Math.random().toString(36).slice(2, 10);

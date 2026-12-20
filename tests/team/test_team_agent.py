@@ -9,7 +9,7 @@ from news_research.models import Evidence
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_all_nine_tools_are_loaded():
+def test_all_ten_tools_are_loaded():
     from stock_advisor.agent import load_tools
 
     names = [t.name for t in asyncio.run(load_tools())]
@@ -24,6 +24,7 @@ def test_all_nine_tools_are_loaded():
             "get_user_memory",
             "update_user_memory",
             "audit_investment_risk",
+            "run_quiz",
         ]
     )
 
@@ -32,7 +33,7 @@ def test_persona_keeps_pattern_rules_and_resolves_conflicts():
     from technical_analysis.agent import PERSONA as pattern
     from stock_advisor.agent import PERSONA
 
-    assert PERSONA.startswith(pattern)  # Kamai 的規則原封不動
+    assert PERSONA.startswith(pattern)  # 王鎌禕 的規則原封不動
     assert "screen_stock" in PERSONA and "S&P 100" in PERSONA
     assert "新聞請用 research_news" in PERSONA  # 選股版原本說「新聞做不到」，整合版改掉
 
@@ -58,7 +59,7 @@ def test_every_package_uses_the_shared_data_folder():
     assert news_data == screener_data == pattern_data.resolve() == ROOT / "data"
 
 
-def test_old_news_copy_is_gone_and_research_news_uses_news_research(monkeypatch):
+def test_old_news_copy_is_gone_and_research_news_uses_investment_agent(monkeypatch):
     from technical_analysis import tools_news
 
     assert not (ROOT / "src" / "technical_analysis" / "news").exists()

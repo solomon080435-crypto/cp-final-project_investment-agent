@@ -40,7 +40,7 @@ local-embed = ["sentence-transformers>=3.0"]
 dev = ["httpx>=0.28,<1", "pytest>=8,<9"]
 
 [project.scripts]
-stock-advisor = "stock_advisor.chat:main"              # 整合版：9 大工具統一對話（網頁：uv run uvicorn stock_advisor.web:app --reload）
+stock-advisor = "stock_advisor.chat:main"              # 整合版：10 個工具統一對話（網頁：uv run uvicorn stock_advisor.web:app --reload）
 stock-advisor-tools = "stock_advisor.inspect_cli:main_tools"    # 免 LLM：查看載入的所有工具（Python + MCP）與參數
 stock-advisor-memory = "stock_advisor.inspect_cli:main_memory"  # 免 LLM：查看或清空 data/memory/ 長期記憶（--clear）
 stock-advisor-prompt = "stock_advisor.inspect_cli:main_prompt"  # 免 LLM：檢視整合版動態 System Prompt（含長期記憶）
@@ -48,6 +48,7 @@ news-research = "news_research.cli:main"               # 新聞研究（網頁�
 technical-analysis = "technical_analysis.chat:main"    # 技術型態／回測／知識庫／新聞／K 線圖
 stock-screener = "stock_screener.chat:main"            # 跨市場條件選股 Agent
 stock-screener-try = "stock_screener.try_screen:main"  # 免金鑰條件選股範例
+quiz-batch = "quiz_mode.batch:main"                    # 測驗模式批次：讀題目 CSV，結果寫進 CSV 並算命中率
 
 [build-system]
 requires = ["hatchling"]

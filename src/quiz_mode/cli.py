@@ -1,66 +1,66 @@
-"""整合 Agent 的測驗模式：uv run stock-advisor --quiz 20260917~20260929 "問題"   （由 stock_advisor/chat.py 轉過來）"""
+"""整合 Agent 的測驗模式（由 stock_advisor/chat.py 轉過來）：
+
+    uv run stock-advisor --quiz 20261020~20261030 --stock 2330        # 指定股票：題目、股票、日期都由程式決定（建議）
+    uv run stock-advisor --quiz 20261020~20261030 "台積電會漲嗎？"      # 自由提問：股票由 Agent 自己判斷
+
+實際流程在 runner.py（終端機、run_quiz 工具、批次測驗共用）；這裡只負責印出來。
+"""
 
 import asyncio
 import json
 
-from langchain.agents import create_agent
-from langgraph.checkpoint.memory import InMemorySaver
+from quiz_mode.answer_key import describe
+from quiz_mode.runner import QUIZ_RULES, run_quiz_once, window_text
 
-from news_research.config import knowledge_cutoff
-from quiz_mode.answer_key import actual_moves, codes_from_tool_calls, describe
-from quiz_mode.session import QUIZ_EXCLUDED_TOOLS, activate, cutoff_day, parse_range
-
-QUIZ_RULES = """
-測驗模式（回測）規則（優先於上面所有規則）：
-- 假設今天是 {end}。工具只會給你 {start} 到 {end} 的新聞，以及 {end}（含）以前的股價。
-- 只能根據工具結果回答，不要使用你自己知道的、{end} 之後發生的任何事。
-- show_chart 在測驗模式中只會繪製 {end}（含）以前的歷史股價。
-- 回答最後一定要加一段「## 預測（測驗模式）」，三行：
-  方向：偏多／偏空／無法判斷
-  信心：低／中／高
-  依據：引用工具結果裡的日期與數字（新聞、型態、回測、選股都可以）
-- 仍然不能說「建議買入／賣出」，也不能保證會漲或會跌。
-"""
+__all__ = ["QUIZ_RULES", "print_result", "run"]
 
 
-async def _run(range_text: str, question: str, thinking: bool | None) -> None:
-    from technical_analysis.chat import ask, text_of
-    from stock_advisor.agent import PERSONA, get_team_llm, load_tools, thinking_enabled
+def print_result(result: dict) -> None:
+    for call in result["tool_calls"]:
+        print(f"  → 呼叫 {call['name']}({json.dumps(call['args'], ensure_ascii=False)})")
+    print("\nStockAgent：" + (result["answer"] or "（沒有產生回答）"))
 
-    window = parse_range(range_text)
-    end = cutoff_day(window)
-    start = window.label().split(" ", 1)[1].split("~")[0].strip()
+    prediction = result["prediction"]
+    print("\n程式讀到的預測：", end="")
+    if prediction:
+        print(f"{prediction['stock'] or '（沒寫股票）'}　方向 {prediction['direction']}　信心 {prediction['confidence']}")
+    else:
+        print("讀不到（格式錯誤：" + "；".join(result["format_errors"][-1:]) + "）")
+    if result["format_errors"] and prediction:
+        print(f"  （格式錯了 {len(result['format_errors'])} 次，請 Agent 重寫後讀到）")
+
+    print("\n對答案（截止日之後的實際股價）：")
+    if not result["answer_key"]:
+        print("  這次沒有呼叫到特定股票，請自行查詢。")
+    for move in result["answer_key"]:
+        print(describe(move))
+    scored = result["score"]
+    if scored:
+        marks = {True: "✓ 對", False: "✗ 錯", None: "— 不計分"}
+        parts = [f"{r['days']} 日後 {marks[r['correct']]}" for r in scored["results"]]
+        print(f"\n計分（{scored['code']}，方向 {scored['direction']}）：" + ("、".join(parts) or "之後還沒有股價資料"))
+
+
+async def _run(range_text: str, question: str, thinking: bool | None, stock: str | None) -> None:
+    from stock_advisor.agent import thinking_enabled
+
+    code = None
+    if stock:  # 指定股票：檢查股票與日期，問題沒給就用標準問題
+        from quiz_mode.assigned import question_for, validate
+
+        start_text, _, end_text = range_text.partition("~")
+        checked = validate(stock, start_text, end_text)
+        code, range_text = checked["code"], checked["range"]
+        question = question_for(checked, question)
+        print(f"指定股票：{checked['name']}（{code}）　問題：{question}")
+    _window, start, end = window_text(range_text)
     print(f"測驗模式：只使用 {start} ~ {end}（台灣時間）的新聞，以及 {end} 以前的股價。")
     print(f"思考模式：{'開啟' if thinking_enabled(thinking) else '關閉'}")
-    if window.end.date() < knowledge_cutoff():
-        print(f"⚠ 結束日早於模型知識截止參考日 {knowledge_cutoff()}，模型可能已經從訓練資料知道結果，測驗會失真。")
-
-    cfg = {"configurable": {"thread_id": "quiz"}}
-    with activate(window):
-        tools = [t for t in await load_tools() if t.name not in QUIZ_EXCLUDED_TOOLS]
-        agent = create_agent(model=get_team_llm(thinking), tools=tools,
-                             system_prompt=PERSONA + QUIZ_RULES.format(start=start, end=end),
-                             checkpointer=InMemorySaver())
-        result = await ask(agent, question, cfg)
-        if not text_of(result["messages"][-1]).strip():
-            result = await ask(agent, "你剛剛沒有產生回答。請回答我上一個問題，最後加上預測段落。", cfg)
-
-    calls = [c for m in result["messages"] for c in (getattr(m, "tool_calls", None) or [])]
-    for c in calls:
-        print(f"  → 呼叫 {c['name']}({json.dumps(c['args'], ensure_ascii=False)})")
-    print("\nStockAgent：" + (text_of(result["messages"][-1]).strip() or "（沒有產生回答）"))
-
-    # 對答案（已經離開測驗模式，可以看截止日之後的資料）
-    codes = codes_from_tool_calls(calls)
-    print("\n對答案（截止日之後的實際股價）：")
-    if not codes:
-        print("  這次沒有呼叫到特定股票，請自行查詢。")
-    for code in codes:
-        try:
-            print(describe(actual_moves(code, end)))
-        except Exception as error:  # noqa: BLE001
-            print(f"  {code}：查不到（{error}）")
+    result = await run_quiz_once(range_text, question, thinking, stock=code)
+    for warning in result["warnings"]:
+        print(f"⚠ {warning}")
+    print_result(result)
 
 
-def run(range_text: str, question: str, thinking: bool | None = None) -> None:
-    asyncio.run(_run(range_text, question, thinking))
+def run(range_text: str, question: str = "", thinking: bool | None = None, stock: str | None = None) -> None:
+    asyncio.run(_run(range_text, question or "", thinking, stock))

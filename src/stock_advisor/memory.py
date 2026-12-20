@@ -500,6 +500,29 @@ def clear_all(store: BaseStore) -> int:
     return removed
 
 
+def visible_profile(store: BaseStore) -> dict:
+    """給 Agent 看的自選股／持股／價位提醒：測驗模式只回傳截止日（含）以前加入或更新的項目。
+
+    寫入時仍用 load_profile()（完整資料）。偏好（風險屬性等）沒有日期，照常回傳。（劉碩文，測驗模式防洩漏）
+    """
+    profile = load_profile(store)
+    cutoff = pattern_data.price_cutoff()
+    if not cutoff:
+        return profile
+    for key, date_field in (("watchlist", "updated_at"), ("holdings", "updated_at"), ("price_alerts", "created_at")):
+        profile[key] = [item for item in profile[key] if str(item.get(date_field, "")) <= cutoff]
+    return profile
+
+
+def visible_decisions(store: BaseStore) -> list[dict]:
+    """給 Agent 看的決策紀錄：測驗模式只回傳截止日（含）以前的，避免看到「未來」的決定。"""
+    decisions = load_decisions(store)
+    cutoff = pattern_data.price_cutoff()
+    if not cutoff:
+        return decisions
+    return [d for d in decisions if str(d.get("date", "")) <= cutoff]
+
+
 def search_decisions(
     store: BaseStore,
     stock: str | None = None,
@@ -507,7 +530,7 @@ def search_decisions(
     limit: int = 5,
 ) -> list[dict]:
     """從歷史投資決策中找出同標的或理由相似的紀錄（依相關性與日期排序）。"""
-    decisions = load_decisions(store)
+    decisions = visible_decisions(store)
     if not decisions:
         return []
     target_code = resolve_stock_identity(stock)["code"].upper() if stock else None
@@ -535,8 +558,8 @@ def search_decisions(
 
 def format_context_summary(store: BaseStore) -> str:
     """產出精簡的長期記憶摘要，供 with_memories() 每次呼叫 LLM 前動態注入系統提示。"""
-    profile = load_profile(store)
-    decisions = load_decisions(store)
+    profile = visible_profile(store)
+    decisions = visible_decisions(store)
     lines: list[str] = []
     prefs = profile["preferences"]
     lines.append(
@@ -617,7 +640,7 @@ def get_user_memory(
     """
     try:
         store = resolve_runtime_store(runtime)
-        profile = load_profile(store)
+        profile = visible_profile(store)
         if category == "watchlist":
             payload = {"watchlist": profile["watchlist"]}
         elif category == "holdings":
@@ -675,6 +698,11 @@ def update_user_memory(
         note: Optional memo/focus signal text for "set_preference", or text/keyword to forget for "remove_preference".
         decision_id: Optional decision ID (e.g. "dec-0001") to delete when action is "remove_decision".
     """
+    if pattern_data.price_cutoff():
+        # 測驗模式（quiz_mode 也會把這個工具拿掉，這裡再擋一次）
+        return json.dumps(
+            {"error": "測驗模式是假設的情境，不會寫入長期記憶。請直接回答問題。"}, ensure_ascii=False
+        )
     try:
         store = resolve_runtime_store(runtime)
         if action == "add_watchlist":

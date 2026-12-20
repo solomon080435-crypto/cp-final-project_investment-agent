@@ -22,7 +22,7 @@ from stock_screener import data as screener_data
 from stock_screener.indicators import ma, rsi
 from stock_screener.tools_screen import find_jump
 from technical_analysis import data as pattern_data
-from stock_advisor.memory import load_profile, resolve_runtime_store, resolve_stock_identity, search_decisions
+from stock_advisor.memory import resolve_runtime_store, resolve_stock_identity, search_decisions, visible_profile
 
 NEGATIVE_OUTCOME_WORDS = ("虧", "賠", "套牢", "停損", "被套", "追高失敗", "大跌")
 
@@ -432,7 +432,7 @@ def audit_investment_risk(
         info, df = _load_price_df(stock, lookback)
 
         store = resolve_runtime_store(runtime)
-        profile = load_profile(store)
+        profile = visible_profile(store)  # 測驗模式只看截止日以前的持股與提醒
         past_decisions = search_decisions(store, stock=info["code"], query=reason, limit=3)
 
         holding_prices: dict[str, float] = {}

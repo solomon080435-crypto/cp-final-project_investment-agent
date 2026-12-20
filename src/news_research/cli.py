@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from news_research.models import SourceDocument
@@ -17,19 +18,43 @@ def read_source(path: Path) -> str:
     return text
 
 
-def index_file(path: Path) -> None:
+TAIWAN = timezone(timedelta(hours=8))
+
+
+def index_file(
+    path: Path,
+    published: str | None = None,
+    title: str | None = None,
+    company: str | None = None,
+) -> None:
+    """Add a local document (e.g. an annual report) to the RAG store.
+
+    Fix (2026-12-19): files used to be saved without a date, and undated sources are always filtered out,
+    so an indexed file could never be found. Now every file gets a date (--date, or the file's modified
+    date), and the title (--title) should name the company, because relevance checks the title.
+    """
     resolved = path.resolve()
     text = read_source(resolved)
+    if published:
+        day = date.fromisoformat(published)
+    else:
+        day = datetime.fromtimestamp(resolved.stat().st_mtime, TAIWAN).date()
+        print(f"No --date given: using the file's modified date {day}. Pass --date YYYY-MM-DD for the real publish date.")
+    aliases = tuple(a.strip() for a in (company or "").replace("，", ",").split(",") if a.strip())
     count = RAGStore().add_sources(
         [
             SourceDocument(
-                title=resolved.name,
+                title=title or resolved.stem,
                 text=text,
                 source=resolved.as_uri(),
+                published_at=datetime(day.year, day.month, day.day, tzinfo=TAIWAN).isoformat(),
+                aliases=aliases,
             )
         ]
     )
-    print(f"Indexed {count} text chunks from {resolved}.")
+    print(f"Indexed {count} text chunks from {resolved} (date {day}).")
+    if company and not any(a.casefold() in (title or resolved.stem).casefold() for a in aliases):
+        print("Note: the title does not contain the company name, so questions about the company may not find this file. Use --title.")
 
 
 def thinking_text(thinking: bool | None) -> str:
@@ -145,13 +170,17 @@ def main() -> None:
 
     index_parser = commands.add_parser("index", help="Embed a local source file into Chroma.")
     index_parser.add_argument("path", type=Path)
+    index_parser.add_argument("--date", dest="published", metavar="YYYY-MM-DD",
+                              help="Publish date of the document (default: the file's modified date).")
+    index_parser.add_argument("--title", help='Title to store; include the company, e.g. "台積電 2025 年報".')
+    index_parser.add_argument("--company", help='Company names, comma separated, e.g. "台積電,TSMC,2330".')
     chat_parser = commands.add_parser("chat", help="Start an interactive investment research chat.")
     add_thinking_flags(chat_parser)
 
     args = parser.parse_args()
     try:
         if args.command == "index":
-            index_file(args.path)
+            index_file(args.path, args.published, args.title, args.company)
         else:
             chat(args.thinking)
     except Exception as error:

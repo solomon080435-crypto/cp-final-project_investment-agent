@@ -5,6 +5,7 @@
     條件選股 screen_stock           →  src/stock_screener/（張沐衡）
     跨對話長期記憶                  →  src/stock_advisor/memory.py（李硯諶）
     個人化進場前風險審核            →  src/stock_advisor/tools_risk.py（李硯諶）
+    考自己（測驗模式一題）run_quiz  →  src/stock_advisor/tools_quiz.py（劉碩文；流程在 src/quiz_mode/）
 """
 
 import os
@@ -16,9 +17,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.store.base import BaseStore
 
 from stock_screener.tools_screen import screen_stock
-from technical_analysis.agent import PERSONA as PATTERN_PERSONA  # Kamai 的系統提示（原封不動沿用）
+from technical_analysis.agent import PERSONA as PATTERN_PERSONA  # 王鎌禕 的系統提示（原封不動沿用）
 from technical_analysis.agent import load_tools as load_pattern_tools
 from stock_advisor.memory import get_store, get_user_memory, update_user_memory, with_memories
+from stock_advisor.tools_quiz import run_quiz
+from technical_analysis.signals import price_signals
 from stock_advisor.tools_risk import audit_investment_risk
 
 # 統一協調各子模組的系統提示規則；條件選股規則改寫自 src/stock_screener/agent.py 的 PERSONA。
@@ -30,6 +33,8 @@ TEAM_RULES = """
   - 問「為什麼漲跌、發生什麼事」→ research_news；問型態或指標是什麼意思 → explain_concept；問準不準 → backtest_pattern；想看圖 → show_chart。
   - 跨對話長期記憶 → get_user_memory（讀取）／update_user_memory（寫入）。
   - 個人化進場前風險審核、加碼攤平試算、單筆 vs. 分批定期定額比較 → audit_investment_risk。
+  - 使用者要「考考你」、測試你在過去某一天的預測準不準 → run_quiz（要 1～5 分鐘，先告訴使用者稍等）。
+    回答時列出預測方向與信心、之後第 1、5、20 個交易日的實際漲跌與對錯，並說明一題的對錯不代表整體準確率。
 - 資料範圍：detect_pattern、backtest_pattern、research_news、show_chart 只支援台股上市股票；
   screen_stock 與 audit_investment_risk 涵蓋台股（0050／0051 或上市）和美股 S&P 100（101 檔）。
 - screen_stock 的 codes：使用者沒說市場時填 "TW"（台股 150 檔）；只要 0050 填 "0050"；美股填 "US"；台股加美股填 "ALL"；
@@ -44,7 +49,7 @@ TEAM_RULES = """
   - 若使用者的買入理由涉及新聞、題材、法說會或特定事件（例如「AI 題材」、「演講利多」），且標的為台股上市股票，請**先呼叫 research_news** 查核近期消息面與實際漲跌，再把判讀結果帶入 audit_investment_risk 的 news_overheated 參數。
   - 回答時請列出 0～100 總風險指數、各項分項分數與動態權重依據、單筆與分批定期定額的歷史最壞回撤對比，並直接引用 breakeven_explanation 說明損益兩平價；若總風險指數 >= 55，可主動呼叫 screen_stock 尋找 RSI 較低或近 20 日漲幅較溫和的替代參考標的，最後由使用者自行評估決定。
 - 回答表達規範：
-  - 一律使用自然流暢的繁體中文，不要直接把程式內部名稱或英文欄位名印給使用者（例如不要寫出 `screen_stock`、`audit_investment_risk`、`unrealized PNL`、`breakeven`、`drawdown`、`個人配置fit` 等字眼，請改寫成「未實現損益」、「損益兩平價」、「最大回撤」、「個人配置契合度」）。
+  - 一律使用自然流暢的繁體中文，不要直接把程式內部名稱或英文欄位名印給使用者（例如不要寫出 `screen_stock`、`audit_investment_risk`、`price_move`、`evidence_strength`、`unrealized PNL`、`breakeven`、`drawdown`、`個人配置fit` 等字眼，請改寫成「未實現損益」、「損益兩平價」、「最大回撤」、「個人配置契合度」）。
   - 建議使用者做進一步篩選時，只能提及系統實際支援的條件（價格、漲跌幅、均線、RSI、量比、創新高／新低），不可建議本系統沒有的條件（例如波動率篩選、殖利率、本益比、財報）。
 - 殖利率、本益比、財報目前沒有工具，直接說明做不到；新聞請用 research_news。
 """
@@ -79,13 +84,17 @@ def get_team_llm(thinking: bool | None = None) -> ChatNVIDIA:
 
 
 async def load_tools() -> list:
-    """全部的工具：Kamai 的 5 個工具（含 MCP show_chart）+ 張沐衡 screen_stock + 記憶 2 個 + 風險審核 1 個。"""
+    """全部的工具：王鎌禕的 5 個工具（含 MCP show_chart）+ 張沐衡 screen_stock + 記憶 2 個 + 風險審核 1 個 + run_quiz。"""
+    extra = [price_signals] if os.getenv("ENABLE_PRICE_SIGNALS", "off").strip().casefold() == "on" else []
+    # price_signals（教科書價格訊號）預設不掛：2026 年測驗中單獨使用都接近擲硬幣；要做消融實驗時在 .env 設 ENABLE_PRICE_SIGNALS=on
     return [
         *await load_pattern_tools(),
         screen_stock,
         get_user_memory,
         update_user_memory,
         audit_investment_risk,
+        run_quiz,
+        *extra,
     ]
 
 
