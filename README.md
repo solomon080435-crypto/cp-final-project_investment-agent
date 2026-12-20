@@ -125,12 +125,16 @@ Copy-Item .env.example .env
 ```
 
 打開 `.env` 填入你自己的 API 金鑰（不要加引號）：
-- `NVIDIA_API_KEY`（**必填**）：至 [build.nvidia.com](https://build.nvidia.com/) 申請，供聊天模型、Embedding 與 Rerank 共用。
+- `NVIDIA_API_KEY`（**必填**）：至 [build.nvidia.com](https://build.nvidia.com/) 申請，供聊天模型、NVIDIA Embedding 與 Rerank 共用。
 - `FINNHUB_API_KEY`（**選填**）：供新聞研究驗證美股與海外公司名稱（未填仍可正常運作）。
+- **Embedding 備援與離線切換（`EMBED_PROVIDER`）**：預設為 `nvidia`；若遇 NVIDIA Embedding 雲端維護或需離線執行，可於 `.env` 改切換：
+  - **Google Gemini 雲端（免費額度、免裝新套件）**：設 `EMBED_PROVIDER=gemini` 並填入 `GEMINI_API_KEY`（預設 `gemini-embedding-001`）。
+  - **本機高精雙語模型（免 API Key、自動偵測 GPU、支援斷網離線）**：先執行 `uv sync --extra local-embed`，設 `EMBED_PROVIDER=local`（預設 `BAAI/bge-m3`，亦支援 `Qwen/Qwen3-Embedding-0.6B`；可設 `HF_HOME=D:\hf_cache` 將模型快取改存其他磁碟，不會放進專案資料夾）。
+  - 所有模型的 Chroma 向量庫會自動分置於 `data/chroma/<provider>__<model>/`，互相隔離、切換免刪舊庫；知識庫 `explain_concept` 若遇空庫會自動建置，且在 NVIDIA Rerank 異常或 `RERANK_ENABLED=off` 時自動降級回傳 Embedding Top-3。
 
-### 4. 建立技術分析知識庫 RAG 索引（首次必跑）
+### 4. 建立技術分析知識庫 RAG 索引（建議首次預建）
 
-因為 `data/chroma/` 不上傳至 GitHub，首次安裝或修改 `data/knowledge.json` 後，請先建立一次向量索引：
+因為 `data/chroma/` 不上傳至 GitHub，首次安裝、切換 `EMBED_PROVIDER` 或修改 `data/knowledge.json` 後，建議先預建一次向量索引（首次使用本機模型時會順便自動下載權重至系統快取；若忘記預建，`explain_concept` 查詢時也會自動建立）：
 
 ```bash
 uv run python scripts/pattern/build_knowledge.py
@@ -222,8 +226,8 @@ uv run python tests/screener/test_tools_screen.py
 uv run python tests/screener/test_fetch_history.py
 uv run python tests/screener/test_fetch_us.py
 
-# 新聞研究規劃、公司驗證、防注入提示與引用核查離線測試（28 項）
-uv run pytest tests/news/test_quiz_and_planner.py tests/news/test_prompting.py tests/news/test_agent.py
+# 新聞研究規劃、RAG 多供應商／降級、公司驗證、防注入提示與引用核查離線測試
+uv run pytest tests/news/test_rag.py tests/news/test_quiz_and_planner.py tests/news/test_prompting.py tests/news/test_agent.py
 ```
 
 ---

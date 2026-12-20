@@ -2,7 +2,7 @@ import json
 
 from langchain_core.tools import tool
 
-from technical_analysis.rag import rerank, retrieve
+from technical_analysis.rag import rerank_or_fallback, retrieve
 
 
 @tool(parse_docstring=True)
@@ -18,12 +18,14 @@ def explain_concept(question: str) -> str:
     try:
         docs = retrieve(question, k=8)
         if not docs:
-            return json.dumps({"error": "知識庫是空的，請先執行 uv run scripts/build_knowledge.py。"}, ensure_ascii=False)
-        best = rerank(question, docs, top_n=3)
+            return json.dumps({"error": "知識庫是空的，請先執行 uv run python scripts/pattern/build_knowledge.py。"}, ensure_ascii=False)
+        best, used_rerank = rerank_or_fallback(question, docs, top_n=3)
     except Exception as e:
         return json.dumps({"error": f"查詢知識庫失敗：{e}"}, ensure_ascii=False)
     res = [{"title": d.metadata["title"], "category": d.metadata["category"],
             "score": round(float(d.metadata.get("relevance_score", 0)), 2), "text": d.page_content} for d in best]
-    return json.dumps({"tool": "explain_concept", "results": res,
-                       "note": "以上是知識庫中最相關的段落，請根據這些內容回答，不要加入段落裡沒有的說法。"},
+    note = "以上是知識庫中最相關的段落，請根據這些內容回答，不要加入段落裡沒有的說法。"
+    if not used_rerank:
+        note += "（本次直接採用 Embedding 相似度 Top-3，未經 Rerank 重排。）"
+    return json.dumps({"tool": "explain_concept", "rerank_used": used_rerank, "results": res, "note": note},
                       ensure_ascii=False)

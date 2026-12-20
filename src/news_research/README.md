@@ -49,8 +49,9 @@
 src/news_research/
 ├── __init__.py             套件初始化與版本資訊
 ├── config.py               讀取 .env 設定（模型、RAG 閾值、天數、Token 額度、思考模式）
+├── embeddings.py           多供應商 Embedding 工廠（nvidia / gemini / local）與分模型 Chroma 路徑管理
 ├── models.py               資料結構定義（Evidence、SourceDocument 等）
-├── llm.py                  NVIDIA LLM 與 Embedding 客戶端（分析主模型／快速規劃模型／備援模型）
+├── llm.py                  NVIDIA LLM 客戶端與統一 Embedding 入口（分析主模型／快速規劃模型／備援模型）
 ├── company_check.py        台灣上市櫃官方名單（TWSE/TPEx）與 Finnhub 公司身分查核
 ├── freshness.py            日期解析、台灣時區（UTC+8）、TimeWindow 與測驗模式時間視窗覆寫
 ├── relevance.py            問題意圖拆解（Planner）、公司／指標相關性規則與主題評分

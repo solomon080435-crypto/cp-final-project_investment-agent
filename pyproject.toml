@@ -32,6 +32,10 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=3.2.0",
 ]
 
+[project.optional-dependencies]
+# 本機高精雙語 Embedding 模型（BAAI/bge-m3 等，支援自動 GPU 加速）；只用 NVIDIA / Gemini 雲端者免裝
+local-embed = ["sentence-transformers>=3.0"]
+
 [dependency-groups]
 dev = ["httpx>=0.28,<1", "pytest>=8,<9"]
 

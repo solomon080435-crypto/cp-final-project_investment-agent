@@ -11,6 +11,7 @@ from news_research.config import (
     COLLECTION_NAME,
     minimum_relevance,
 )
+from news_research.embeddings import chroma_dir_for
 from news_research.llm import get_embedder
 from news_research.models import Evidence, SourceDocument
 
@@ -36,7 +37,7 @@ class RAGStore:
         self._store = Chroma(
             collection_name=COLLECTION_NAME,
             embedding_function=get_embedder(),
-            persist_directory=str(CHROMA_DIR),
+            persist_directory=str(chroma_dir_for(CHROMA_DIR)),
             collection_metadata={"hnsw:space": "cosine"},
         )
         self._splitter = RecursiveCharacterTextSplitter(

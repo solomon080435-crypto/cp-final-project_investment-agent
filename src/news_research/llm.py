@@ -1,14 +1,15 @@
 from functools import lru_cache
 
-from langchain_nvidia_ai_endpoints import ChatNVIDIA, NVIDIAEmbeddings
+from langchain_core.embeddings import Embeddings
+from langchain_nvidia_ai_endpoints import ChatNVIDIA
 
 from news_research.config import (
-    EMBED_MODEL,
     LLM_MODEL,
     analysis_max_tokens,
     analysis_thinking_enabled,
     helper_max_tokens,
 )
+from news_research.embeddings import get_embedder as _get_embedder
 
 # Nemotron reasoning models count their hidden "thinking" tokens against the
 # output limit. These request fields switch thinking on/off explicitly
@@ -17,8 +18,8 @@ _THINKING_ON = {"chat_template_kwargs": {"enable_thinking": True}}
 _THINKING_OFF = {"chat_template_kwargs": {"enable_thinking": False}}
 
 
-def get_embedder() -> NVIDIAEmbeddings:
-    return NVIDIAEmbeddings(model=EMBED_MODEL)
+def get_embedder() -> Embeddings:
+    return _get_embedder()
 
 
 def get_llm(thinking: bool | None = None) -> ChatNVIDIA:

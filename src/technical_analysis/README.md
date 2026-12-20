@@ -18,7 +18,7 @@
    - 以 2024 年起 0050 成分股歷史資料驗證各型態確認後 5／10／20 個交易日的勝率、平均報酬與相對於大盤基準的超額報酬（Edge），分為訓練期與驗證期。
    - 一般模式使用 `data/backtest.json` 快取加速；測驗模式下自動停用快取，僅用截止日前資料即時重算以防未來資料洩漏。
 3. **技術分析知識庫 RAG＋Rerank（`explain_concept`）**
-   - 讀取 `data/knowledge.json`（30 則繁體中文觀念與型態原理），先經 Chroma 向量檢索再以 NVIDIA Rerank 模型重排，精準回答「頭肩頂為什麼代表偏空」「什麼是頸線與假突破」等問題。
+   - 讀取 `data/knowledge.json`（30 則繁體中文觀念與型態原理），透過共用多供應商 Embedding（支援 `nvidia` / `gemini` / `local` 本機 `BAAI/bge-m3`）依模型分目錄建置 Chroma 索引（空庫自動建置），檢索後再以 NVIDIA Rerank 重排；若 Rerank 關閉或雲端異常則自動降級回傳 Embedding Top-3。
 4. **K 線圖繪製與 MCP 串接（`chart.py` ＋ `mcp_servers/stock_chart.py` 的 `show_chart`）**
    - 透過 MCP（Model Context Protocol）呼叫外部工具，畫出標記轉折點、頸線／邊界線與確認／失敗虛線的 K 線圖，存檔於 `data/plots/`，供本機開圖或網頁版內嵌顯示。
    - 透過環境變數 `STOCKAGENT_PRICE_CUTOFF` 讓 MCP 子行程同步支援測驗模式截止日。

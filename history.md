@@ -2,6 +2,28 @@
 
 各子模組詳細紀錄：新聞分析早期歷程見 `docs/news/history.md`。
 
+## 2026-12-20 — 多供應商 Embedding 備援切換（NVIDIA／Gemini／本機 BGE-M3）、分模型 Chroma 隔離與 Rerank 自動降級
+
+### 為什麼
+- 2026-12-18 起 NVIDIA Cloud Functions（NVCF）發生部署異常，導致 `nvidia/nemotron-3.5-embed-1b`、`nvidia/nemotron-3.5-embed-8b` 與 `nvidia/nemotron-3.5-rerank-8b` 全數回傳 `400 Bad Request: DEGRADED function cannot be invoked`（而其餘舊款 NVIDIA Embedding 模型皆已退役 `404`/`410`）。
+- 原先兩個 RAG 模組皆直接寫死 `NVIDIAEmbeddings(model=EMBED_MODEL)`（且預設 `truncate="NONE"`）、共用同一個 `data/chroma/` 目錄，且 `explain_concept` 在 Rerank 失敗時會直接中斷回錯，缺乏容錯與快速切換機制。
+
+### 做了什麼
+
+| 項目 | 內容 |
+|---|---|
+| 統一 Embedding 工廠 | 新增 `src/news_research/embeddings.py`：由 `.env` 的 `EMBED_PROVIDER` 統一支援 `nvidia`（預設，並補上 `truncate="END"`）、`gemini`（直呼 Google Gemini REST API、支援 `429`/`503` 重試與向量正規化，零額外依賴）與 `local`（本機 `SentenceTransformer`，預設 `BAAI/bge-m3`，支援自動偵測 CUDA/MPS/CPU、記憶體快取模型實例、`HF_HOME` 自訂磁碟快取與 `Qwen3-Embedding` query prompt）；`src/news_research/llm.py` 與 `src/technical_analysis/rag.py` 共用同一入口 |
+| 分模型 Chroma 隔離 | `chroma_dir_for()` 依 `(provider, model)` 自動將向量庫存至 `data/chroma/<provider>__<model>/`，切換模型免刪舊索引、避免維度衝突；同步更新 `src/news_research/rag.py`、`src/technical_analysis/rag.py` 與 `scripts/pattern/build_knowledge.py` |
+| 知識庫自動建索引與 Rerank 降級 | `src/technical_analysis/rag.py` 的 `retrieve()` 在新模型目錄為空時自動建置 `knowledge` 索引，並新增 `RERANK_ENABLED` 開關與 `rerank_or_fallback()`；`src/technical_analysis/tools_knowledge.py` 在 Rerank 失敗或關閉時自動降級回傳 Embedding Top-3（附 cosine 相似度分數與 `rerank_used` 標記） |
+| 選用依賴與文件 | `pyproject.toml` 新增 `[project.optional-dependencies]` 的 `local-embed = ["sentence-transformers>=3.0"]`（只用雲端者免裝 PyTorch）；同步更新 `.env.example`、`README.md`、`src/news_research/README.md`、`src/technical_analysis/README.md` |
+| 離線測試 | `tests/news/test_rag.py` 補齊分模型 Chroma 路徑隔離、Provider 路由與 `truncate="END"`、Gemini REST API 批次／正規化／429 重試、本機 query prompt、以及知識庫空庫自動建置＋Rerank 異常降級離線測試 |
+
+### 驗證
+- 執行離線測試（`tests/news/test_rag.py` 7 項、`tests/news/test_prompting.py`、`tests/news/test_agent.py`、`tests/team/test_memory_and_risk.py`）全數通過。
+- 安裝 `uv sync --extra local-embed`、於本機設定 `HF_HOME=D:\hf_cache` 下載 `BAAI/bge-m3` 並實測 `build_knowledge.py` 與 `explain_concept`（Rerank 降級）皆正常運作。
+
+---
+
 ## 2026-12-19 (4) — 整合版介面升級：展開新聞子工具鏈、固定側欄／頂欄、粗體工具名與 SSE 串流視覺化進度
 
 ### 為什麼
