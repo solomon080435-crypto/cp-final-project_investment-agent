@@ -2,6 +2,7 @@ import json
 import math
 
 import pytest
+from langchain_core.documents import Document
 from langchain_core.embeddings import Embeddings
 
 from news_research import embeddings, rag
@@ -213,3 +214,37 @@ def test_technical_rag_auto_builds_and_falls_back_when_rerank_fails(tmp_path, mo
     assert len(payload["results"]) == 3
     assert any("頭肩頂" in item["title"] for item in payload["results"])
     assert (tmp_path / "chroma" / "local__BAAI--bge-m3").exists()
+
+
+def _fake_gemini(monkeypatch, text):
+    from technical_analysis import rag as ta_rag
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+    monkeypatch.setenv("RERANK_ENABLED", "on")
+    monkeypatch.setenv("RERANK_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(ta_rag.requests, "post", lambda *_args, **_kwargs: Response())
+    return ta_rag
+
+
+def test_gemini_rerank_reorders_and_ignores_bad_indexes(monkeypatch):
+    ta_rag = _fake_gemini(monkeypatch, "[2, 99, 2, -1]")
+    docs = [Document(page_content=str(i)) for i in range(4)]
+    best, used = ta_rag.rerank_or_fallback("q", docs, top_n=3)
+    assert used is True
+    assert [d.page_content for d in best] == ["2", "0", "1"]
+
+
+def test_gemini_rerank_falls_back_on_unusable_reply(monkeypatch):
+    docs = [Document(page_content=str(i)) for i in range(4)]
+    for reply in ("not json", "[]", "[99]"):
+        ta_rag = _fake_gemini(monkeypatch, reply)
+        best, used = ta_rag.rerank_or_fallback("q", docs, top_n=3)
+        assert used is False
+        assert [d.page_content for d in best] == ["0", "1", "2"]

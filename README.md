@@ -131,6 +131,7 @@ Copy-Item .env.example .env
 - **Embedding 備援與離線切換（`EMBED_PROVIDER`）**：`.env.example` 目前設為 `gemini`（NVIDIA Embedding 自 2026-12-18 起停用），所以要填 `NVIDIA_API_KEY` 和 `GEMINI_API_KEY` 兩個金鑰；也可以於 `.env` 改切換：
   - **Google Gemini 雲端（免費額度、免裝新套件）**：設 `EMBED_PROVIDER=gemini` 並填入 `GEMINI_API_KEY`（預設 `gemini-embedding-001`）。
   - **本機高精雙語模型（免 API Key、自動偵測 GPU、支援斷網離線）**：先執行 `uv sync --extra local-embed`，設 `EMBED_PROVIDER=local`（預設 `BAAI/bge-m3`，亦支援 `Qwen/Qwen3-Embedding-0.6B`；可設 `HF_HOME=D:\hf_cache` 將模型快取改存其他磁碟，不會放進專案資料夾）。
+  - **知識庫 Rerank（`RERANK_PROVIDER`）**：`.env.example` 目前設為 `gemini`，請小型 Gemini 模型把查到的 8 段排序後取前 3 段（Gemini API 沒有專用的 rerank 模型）；NVIDIA 恢復後可改回 `nvidia`。只影響 `explain_concept`。
   - 所有模型的 Chroma 向量庫會自動分置於 `data/chroma/<provider>__<model>/`，互相隔離、切換免刪舊庫；知識庫 `explain_concept` 若遇空庫會自動建置，且在 NVIDIA Rerank 異常或 `RERANK_ENABLED=off` 時自動降級回傳 Embedding Top-3。
 
 ### 4. 建立技術分析知識庫 RAG 索引（建議首次預建）
