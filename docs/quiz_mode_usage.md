@@ -5,7 +5,7 @@
 
 ## 0. 準備
 
-1. 資料夾裡要有 `.env`（從 `.env.example` 複製，填自己的 `NVIDIA_API_KEY`）。
+1. 資料夾裡要有 `.env`（從 `.env.example` 複製，填自己的 `NVIDIA_API_KEY` 和 `GEMINI_API_KEY`）。
 2. `uv sync`
 3. 第一次使用先執行 `uv run scripts/pattern/build_knowledge.py`（建立概念知識庫）。
 

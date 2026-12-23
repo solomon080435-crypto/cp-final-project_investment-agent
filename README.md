@@ -128,7 +128,7 @@ Copy-Item .env.example .env
 打開 `.env` 填入你自己的 API 金鑰（不要加引號）：
 - `NVIDIA_API_KEY`（**必填**）：至 [build.nvidia.com](https://build.nvidia.com/) 申請，供聊天模型、NVIDIA Embedding 與 Rerank 共用。
 - `FINNHUB_API_KEY`（**選填**）：供新聞研究驗證美股與海外公司名稱（未填仍可正常運作）。
-- **Embedding 備援與離線切換（`EMBED_PROVIDER`）**：預設為 `nvidia`；若遇 NVIDIA Embedding 雲端維護或需離線執行，可於 `.env` 改切換：
+- **Embedding 備援與離線切換（`EMBED_PROVIDER`）**：`.env.example` 目前設為 `gemini`（NVIDIA Embedding 自 2026-12-18 起停用），所以要填 `NVIDIA_API_KEY` 和 `GEMINI_API_KEY` 兩個金鑰；也可以於 `.env` 改切換：
   - **Google Gemini 雲端（免費額度、免裝新套件）**：設 `EMBED_PROVIDER=gemini` 並填入 `GEMINI_API_KEY`（預設 `gemini-embedding-001`）。
   - **本機高精雙語模型（免 API Key、自動偵測 GPU、支援斷網離線）**：先執行 `uv sync --extra local-embed`，設 `EMBED_PROVIDER=local`（預設 `BAAI/bge-m3`，亦支援 `Qwen/Qwen3-Embedding-0.6B`；可設 `HF_HOME=D:\hf_cache` 將模型快取改存其他磁碟，不會放進專案資料夾）。
   - 所有模型的 Chroma 向量庫會自動分置於 `data/chroma/<provider>__<model>/`，互相隔離、切換免刪舊庫；知識庫 `explain_concept` 若遇空庫會自動建置，且在 NVIDIA Rerank 異常或 `RERANK_ENABLED=off` 時自動降級回傳 Embedding Top-3。
