@@ -99,6 +99,17 @@
   - Windows（PowerShell）：`powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
   - *(Windows 若執行時遇到 `os error 4551`，請關閉「智慧型應用程式控制」。)*
 
+**需要安裝的套件**：全部列在 `pyproject.toml`，執行 `uv sync` 會自動安裝，不用一個一個裝。主要有：
+
+| 用途 | 套件 |
+| :--- | :--- |
+| Agent 與模型 | `langchain`、`langchain-nvidia-ai-endpoints`、`langgraph-checkpoint-sqlite`、`python-dotenv` |
+| 新聞搜尋與 RAG | `langchain-chroma`、`langchain-text-splitters`、`feedparser`、`googlenewsdecoder`、`trafilatura`、`rapidfuzz`、`requests` |
+| 網頁介面 | `fastapi`、`uvicorn` |
+| 技術分析、選股與 K 線圖 | `pandas`、`numpy`、`matplotlib`、`mcp`、`langchain-mcp-adapters`、`truststore` |
+
+> 如果是解壓縮 zip 取得專案，可以跳過第 2 步，直接在專案資料夾從第 3 步開始。
+
 ### 2. 從 GitHub 拉取與協作步驟
 
 ```bash
@@ -127,6 +138,7 @@ Copy-Item .env.example .env
 
 打開 `.env` 填入你自己的 API 金鑰（不要加引號）：
 - `NVIDIA_API_KEY`（**必填**）：至 [build.nvidia.com](https://build.nvidia.com/) 申請，供聊天模型、NVIDIA Embedding 與 Rerank 共用。
+- `GEMINI_API_KEY`（**必填**）：至 [aistudio.google.com](https://aistudio.google.com/) 免費申請，供新聞與知識庫的 Embedding 使用（目前預設；改用其他供應商見下方）。
 - `FINNHUB_API_KEY`（**選填**）：供新聞研究驗證美股與海外公司名稱（未填仍可正常運作）。
 - **Embedding 備援與離線切換（`EMBED_PROVIDER`）**：`.env.example` 目前設為 `gemini`（NVIDIA Embedding 自 2026-12-18 起停用），所以要填 `NVIDIA_API_KEY` 和 `GEMINI_API_KEY` 兩個金鑰；也可以於 `.env` 改切換：
   - **Google Gemini 雲端（免費額度、免裝新套件）**：設 `EMBED_PROVIDER=gemini` 並填入 `GEMINI_API_KEY`（預設 `gemini-embedding-001`）。
